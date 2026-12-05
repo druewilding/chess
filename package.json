@@ -28,7 +28,7 @@
     "test:watch": "vitest"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.1",
+    "@playwright/test": "1.65.2",
     "eslint-config-plus-prettier": "5.0.0",
     "serve": "14.2.8",
     "vitest": "5.1.1"
