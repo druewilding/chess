@@ -1,5 +1,37 @@
 # Changelog
 
+## [1.1.0](https://github.com/druewilding/chess/compare/v1.0.0...v1.1.0) (2026-12-11)
+
+
+### Features
+
+* Add Guilty Chess, where capturing pieces need a bishop to absolve them ([315e70d](https://github.com/druewilding/chess/commit/315e70d3b267ba9d55d7689bdcfc05ada281741f))
+* List the variants alphabetically on the home page ([#55](https://github.com/druewilding/chess/issues/55)) ([5d1c9f4](https://github.com/druewilding/chess/commit/5d1c9f433a00cd98c43ea9f6ad3e81cc6fdefa7d))
+* Work offline with a network-first service worker ([315e70d](https://github.com/druewilding/chess/commit/315e70d3b267ba9d55d7689bdcfc05ada281741f))
+
+
+### Bug Fixes
+
+* Run the push notification function on Node.js 24 ([315e70d](https://github.com/druewilding/chess/commit/315e70d3b267ba9d55d7689bdcfc05ada281741f))
+* Show the icon on push notifications ([315e70d](https://github.com/druewilding/chess/commit/315e70d3b267ba9d55d7689bdcfc05ada281741f))
+
+
+### Testing
+
+* Improve test cases ([#52](https://github.com/druewilding/chess/issues/52)) ([b4a6e90](https://github.com/druewilding/chess/commit/b4a6e9033ef47ee31892b824f496dfe44785160d))
+
+
+### Chores
+
+* Add an npm run dev script that serves the site on port 6772 ([#53](https://github.com/druewilding/chess/issues/53)) ([11014dc](https://github.com/druewilding/chess/commit/11014dc40ef91d3fce61964235cde97e432bede5))
+* **deps:** Bump firebase-admin from 12.7.0 to 14.6.0 in /functions ([#50](https://github.com/druewilding/chess/issues/50)) ([bed3a03](https://github.com/druewilding/chess/commit/bed3a032a0d35a21d48baeb5b3e9600f8b58bb17))
+* Update playwright and eslint-config-plus-prettier ([#48](https://github.com/druewilding/chess/issues/48)) ([596936d](https://github.com/druewilding/chess/commit/596936d59b9e5fa140754953eb9a6649d931a82b))
+
+
+### Continuous Integration
+
+* Update the dev tools monthly with the shared Update please workflow ([#49](https://github.com/druewilding/chess/issues/49)) ([3a16016](https://github.com/druewilding/chess/commit/3a1601687db9cb3cc6ad295e64b9ae901c4858c5))
+
 ## 1.0.0 (2026-12-11)
 
 
