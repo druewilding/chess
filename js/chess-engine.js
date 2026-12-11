@@ -190,10 +190,15 @@ export class ChessEngine {
   // Returns true when neither side has sufficient material to deliver checkmate.
   // Covers: K-K, K+B-K, K+N-K, and K+B-K+B with same-colour bishops.
   hasInsufficientMaterial() {
+    // Guilty Chess: with no bishop left, and no pawn to promote to one, nothing can
+    // ever be absolved, so guilty pieces will never capture or give check again
+    const neverAbsolved =
+      this.guilty && !this.board.some((row) => row.some((p) => p?.type === "bishop" || p?.type === "pawn"));
     const pieces = { white: [], black: [] };
     for (let r = 0; r < 8; r++) {
       for (let f = 0; f < 8; f++) {
         const p = this.board[r][f];
+        if (neverAbsolved && p?.guilty) continue;
         if (p && p.type !== "king") pieces[p.color].push({ type: p.type, rank: r, file: f });
       }
     }
@@ -658,7 +663,10 @@ export class ChessEngine {
    *    (`repenting`), is absolved. A bishop counts as next to itself, so a
    *    bishop that captures is absolved at the end of its side's next turn.
    * 2. A piece that captured becomes guilty.
-   * 3. A bishop that moved absolves every guilty piece next to it, of either colour.
+   * 3. A bishop that moved absolves every guilty piece next to it, of either
+   *    colour. A pawn promoting to a bishop counts: a bishop has arrived.
+   * 4. A piece no longer next to any bishop (one moved away or was captured)
+   *    stops repenting, so it has to start again.
    *
    * Pieces are replaced, never changed in place. Returns the squares absolved in step 3.
    */
@@ -698,6 +706,16 @@ export class ChessEngine {
         if (this.getPiece(r, f)?.guilty) {
           absolve(r, f);
           absolved.push({ rank: r, file: f });
+        }
+      }
+    }
+
+    for (let r = 0; r < 8; r++) {
+      for (let f = 0; f < 8; f++) {
+        const p = this.board[r][f];
+        if (p?.repenting && !this.isNextToBishop(r, f)) {
+          const { repenting: _repenting, ...stillGuilty } = p;
+          this.board[r][f] = stillGuilty;
         }
       }
     }

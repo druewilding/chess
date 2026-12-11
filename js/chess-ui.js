@@ -137,51 +137,81 @@ export class ChessUI {
   /**
    * Guilty Chess: the chip under each guilty piece. A chip is an element of its
    * own that stays put between renders, so it can fade: in when a piece becomes
-   * guilty, out when it's absolved, and dim while it will be absolved at the end
-   * of its side's next turn (isBeingAbsolved). A
-   * guilty piece's chip goes with it when it moves. When a guilty piece is
-   * captured, its chip goes with it at once, and the capturer's fades in.
+   * guilty (to full, then dimming if it's already being absolved), out when it's
+   * absolved, and dim while it will be absolved at the end of its side's next
+   * turn (isBeingAbsolved). A guilty piece's chip goes with it when it moves.
+   * When a guilty piece is captured, its chip goes with it at once, and the
+   * capturer's fades in.
    */
   updateGuiltTokens() {
     if (!this.guiltTokens) this.guiltTokens = new Map(); // "rank,file" → { el, color, type }
     const squareFor = (rank, file) => this.squares[this.flipped ? 7 - rank : rank][this.flipped ? 7 - file : file];
+
+    // While a move waits for confirmation, the chips only follow what the preview
+    // shows: the mover's goes with it, and a captured piece's hides. Cancelling
+    // puts them back as they were, and confirming makes the move as usual.
+    const pending = this.pendingMoveConfirm;
+    if (pending) {
+      for (const [key, token] of this.guiltTokens) {
+        const [rank, file] = key.split(",").map(Number);
+        const moving = rank === pending.fromRank && file === pending.fromFile;
+        const captured =
+          !pending.castling &&
+          ((rank === pending.toRank && file === pending.toFile) ||
+            (pending.enPassant && rank === pending.fromRank && file === pending.toFile));
+        const square = moving ? squareFor(pending.toRank, pending.toFile) : squareFor(rank, file);
+        if (token.el.parentElement !== square) square.prepend(token.el);
+        token.el.hidden = captured && !moving;
+      }
+      return;
+    }
+
+    const fadeOut = (token) => {
+      token.el.classList.remove("guilt-token--shown");
+      token.el.addEventListener("transitionend", () => token.el.remove(), { once: true });
+      setTimeout(() => token.el.remove(), 2000); // (no transitionend with reduced motion)
+    };
 
     // Where the chips should be now
     const wanted = new Map();
     if (this.engine.guilty) {
       for (let rank = 0; rank < 8; rank++) {
         for (let file = 0; file < 8; file++) {
-          const piece = this.getVisualPiece(rank, file);
+          const piece = this.engine.getPiece(rank, file);
           if (piece?.guilty) wanted.set(`${rank},${file}`, { rank, file, piece });
         }
       }
     }
 
-    // Chips that no longer belong where they are: absolved pieces fade out;
-    // the others are leaving with their piece, or with a captured one
-    const leaving = [];
+    // The move just made: a guilty piece that made it takes its chip along
+    const move = this.lastMove;
+    const fromKey = move ? `${move.from.rank},${move.from.file}` : null;
+    const toKey = move ? `${move.to.rank},${move.to.file}` : null;
+    let travelling = null;
+
+    // Chips that no longer belong where they are
     for (const [key, token] of this.guiltTokens) {
+      token.el.hidden = false;
       const want = wanted.get(key);
       if (want && want.piece.color === token.color && want.piece.type === token.type) continue;
       this.guiltTokens.delete(key);
       const [rank, file] = key.split(",").map(Number);
-      const now = this.getVisualPiece(rank, file);
+      const now = this.engine.getPiece(rank, file);
       if (!want && now?.color === token.color && now.type === token.type) {
-        token.el.classList.remove("guilt-token--shown");
-        token.el.addEventListener("transitionend", () => token.el.remove(), { once: true });
-        setTimeout(() => token.el.remove(), 2000); // (no transitionend with reduced motion)
+        fadeOut(token); // absolved where it stands
+      } else if (key === fromKey && !now) {
+        travelling = token; // its piece just moved
       } else {
-        leaving.push(token);
+        token.el.remove(); // captured (or the position jumped, in history review)
       }
     }
 
     for (const [key, { rank, file, piece }] of wanted) {
       let token = this.guiltTokens.get(key);
       if (!token) {
-        // A guilty piece that moved here brings its chip (a pawn may have promoted)
-        const i = leaving.findIndex((t) => t.color === piece.color && (t.type === piece.type || t.type === "pawn"));
-        if (i !== -1) {
-          token = leaving.splice(i, 1)[0];
+        if (key === toKey && travelling?.color === piece.color) {
+          token = travelling; // (a pawn may have promoted on the way)
+          travelling = null;
         } else {
           const el = document.createElement("span");
           el.className = "guilt-token";
@@ -199,8 +229,8 @@ export class ChessUI {
       }
       const square = squareFor(rank, file);
       if (token.el.parentElement !== square) square.prepend(token.el);
-      // Dimmed only while it really will be absolved (not if the bishop has gone since)
-      token.dim = this.engine.getPiece(rank, file) === piece && this.engine.isBeingAbsolved(rank, file);
+      // Dimmed only while it really will be absolved
+      token.dim = this.engine.isBeingAbsolved(rank, file);
       const wait = (token.dimFrom ?? 0) - Date.now();
       if (wait <= 0) {
         token.el.classList.toggle("guilt-token--repenting", token.dim);
@@ -212,7 +242,17 @@ export class ChessUI {
       }
     }
 
-    for (const token of leaving) token.el.remove();
+    // A piece that moved and was absolved on arrival: its chip goes with it, then fades
+    if (travelling) {
+      const arrived = this.engine.getPiece(move.to.rank, move.to.file);
+      if (arrived?.color === travelling.color) {
+        squareFor(move.to.rank, move.to.file).prepend(travelling.el);
+        travelling.el.getBoundingClientRect(); // lay it out in its new square, or it won't fade
+        fadeOut(travelling);
+      } else {
+        travelling.el.remove();
+      }
+    }
   }
 
   render() {

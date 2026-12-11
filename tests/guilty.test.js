@@ -136,6 +136,18 @@ describe("Guilty Chess", () => {
     );
   });
 
+  it("counts a pawn promoting to a bishop as a bishop arriving: it absolves its neighbours", () => {
+    chessFromPosition(position({ b7: "P", c8: "r!", a7: "N!", e1: "K", h6: "k" }), { variant: "guilty" })
+      .play("b8=B")
+      .assertInnocent("c8", "a7");
+  });
+
+  it("makes a pawn that captures as it promotes to a bishop start absolving itself", () => {
+    chessFromPosition(position({ b7: "P", a8: "r", e1: "K", h6: "k" }), { variant: "guilty" })
+      .play("bxa8=B")
+      .assertBoard({ a8: "wB~" });
+  });
+
   it("doesn't allow a bishop move that absolves an enemy piece checking your king", () => {
     chessFromPosition("....r!..k/......../......../.B....../......../......../......../....K...", {
       variant: "guilty",
@@ -185,9 +197,17 @@ describe("Guilty Chess", () => {
       .play("Nxd4")
       .assertBoard({ d4: "wN~" });
     expect(game.engine.isBeingAbsolved(4, 3)).toBe(true); // d4
-    game.play("Bh6"); // the black bishop leaves
+    game.play("Bh6").assertBoard({ d4: "wN!" }); // the black bishop leaves: it has to start again
     expect(game.engine.isBeingAbsolved(4, 3)).toBe(false);
-    game.play("Kh2").assertGuilty("d4").assertBoard({ d4: "wN!" }); // and it isn't absolved
+    game.play("Kh2").assertGuilty("d4"); // and it isn't absolved
+  });
+
+  it("counts a position the same once the bishop has left as if it had never been there", () => {
+    const game = chessFromPosition(position({ h8: "k", d4: "p", e3: "b", f3: "N", h1: "K" }), {
+      variant: "guilty",
+    }).play("Nxd4", "Bh6");
+    const same = chessFromPosition(position({ h8: "k", d4: "N!", h6: "b", h1: "K" }), { variant: "guilty" });
+    expect(game.engine.getBoardHash()).toBe(same.engine.getBoardHash());
   });
 
   it("keeps a piece guilty if it moves away from the bishop", () => {
@@ -265,6 +285,23 @@ describe("Guilty Chess", () => {
       }
     }
     expect(checkers.toSorted()).toEqual(["bishop", "queen", "rook"]);
+  });
+
+  // ── Draws ──────────────────────────────────────────────────────────
+
+  it("is a draw when guilty pieces can never be absolved: no bishops, and no pawns to promote to one", () => {
+    chessFromPosition(position({ a1: "K", d4: "Q!", h8: "k" }), { variant: "guilty" })
+      .play("Qd5")
+      .assertDraw("insufficient material");
+  });
+
+  it.each([
+    ["a bishop", { c1: "b" }],
+    ["a pawn that could promote to one", { a2: "P" }],
+  ])("isn't a draw while there's %s", (what, pieces) => {
+    chessFromPosition(position({ a1: "K", d4: "Q!", h8: "k", ...pieces }), { variant: "guilty" })
+      .play("Qd5")
+      .assertNotGameOver();
   });
 
   // ── Saving ─────────────────────────────────────────────────────────
