@@ -180,6 +180,16 @@ describe("Guilty Chess", () => {
       .assertInnocent("c4");
   });
 
+  it("says a piece is being absolved only while the bishop is still next to it", () => {
+    const game = chessFromPosition(position({ h8: "k", d4: "p", e3: "b", f3: "N", h1: "K" }), { variant: "guilty" })
+      .play("Nxd4")
+      .assertBoard({ d4: "wN~" });
+    expect(game.engine.isBeingAbsolved(4, 3)).toBe(true); // d4
+    game.play("Bh6"); // the black bishop leaves
+    expect(game.engine.isBeingAbsolved(4, 3)).toBe(false);
+    game.play("Kh2").assertGuilty("d4").assertBoard({ d4: "wN!" }); // and it isn't absolved
+  });
+
   it("keeps a piece guilty if it moves away from the bishop", () => {
     chessFromPosition(".......k/......../......../......../...p..../....BN../......../.......K", {
       variant: "guilty",

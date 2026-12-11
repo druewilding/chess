@@ -704,6 +704,18 @@ export class ChessEngine {
     return absolved;
   }
 
+  /**
+   * Guilty Chess: whether the guilty piece on a square will be absolved at the
+   * end of its side's next turn if it stays where it is. It was next to a bishop
+   * at the end of its side's last turn (`repenting`) and still is: the bishop
+   * hasn't moved away or been captured since. It still can't capture on that
+   * turn, only on the one after.
+   */
+  isBeingAbsolved(rank, file) {
+    const piece = this.board[rank][file];
+    return Boolean(piece?.guilty && piece.repenting && this.isNextToBishop(rank, file));
+  }
+
   /** Whether the piece on a square is a bishop or has one, of either colour, next to it. */
   isNextToBishop(rank, file) {
     if (this.board[rank][file]?.type === "bishop") return true;

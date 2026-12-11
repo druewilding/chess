@@ -137,7 +137,8 @@ export class ChessUI {
   /**
    * Guilty Chess: the chip under each guilty piece. A chip is an element of its
    * own that stays put between renders, so it can fade: in when a piece becomes
-   * guilty, out when it's absolved, and to half while a bishop absolves it. A
+   * guilty, out when it's absolved, and dim while it will be absolved at the end
+   * of its side's next turn (isBeingAbsolved). A
    * guilty piece's chip goes with it when it moves. When a guilty piece is
    * captured, its chip goes with it at once, and the capturer's fades in.
    */
@@ -195,7 +196,9 @@ export class ChessUI {
       }
       const square = squareFor(rank, file);
       if (token.el.parentElement !== square) square.prepend(token.el);
-      token.el.classList.toggle("guilt-token--repenting", Boolean(piece.repenting));
+      // Dimmed only while it really will be absolved (not if the bishop has gone since)
+      const beingAbsolved = this.engine.getPiece(rank, file) === piece && this.engine.isBeingAbsolved(rank, file);
+      token.el.classList.toggle("guilt-token--repenting", beingAbsolved);
     }
 
     for (const token of leaving) token.el.remove();

@@ -82,7 +82,7 @@ export const VARIANTS = [
       red-and-white chip. A guilty piece won't capture anything, so it can't give check either, but it still moves as usual.
       <strong>Bishops absolve</strong> guilty pieces of either colour: moving a bishop next to them absolves them at
       once, and a guilty piece that stays next to a bishop until the end of its side's next turn is absolved then (its
-      chip fades while it waits). A bishop that captures cleans its own conscience the same way, after its side's
+      chip dims while it waits). A bishop that captures cleans its own conscience the same way, after its side's
       next turn. Checkmate the opposing king to win.`,
     screenshot: "assets/images/guilty-chess.webp",
     icon: "assets/images/icons/guilty.webp",
