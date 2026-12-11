@@ -22,7 +22,7 @@ A vanilla JS progressive web app implementing chess variants with real-time mult
 | `js/chess-ui.js`        | Board rendering — piece display, selection, move confirmation, animation, captured pieces display  |
 | `js/game-manager.js`    | Firebase — game creation/joining, real-time state sync, draw offers, FCM tokens                    |
 | `js/firebase-config.js` | Firebase project config                                                                            |
-| `sw.js`                 | Service worker — offline caching, push notifications                                               |
+| `sw.js`                 | Service worker — offline caching (network first) and push notifications                            |
 
 ## Critical gotchas
 

@@ -1,0 +1,9 @@
+{
+  "cleanUrls": false,
+  "directoryListing": false,
+  "rewrites": [
+    { "source": "/", "destination": "/index.html" },
+    { "source": "/game", "destination": "/game.html" },
+    { "source": "/index", "destination": "/index.html" }
+  ]
+}
