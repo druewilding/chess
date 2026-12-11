@@ -3,6 +3,19 @@ import { describe, expect, it } from "vitest";
 import { ChessEngine } from "../js/chess-engine.js";
 import { chess, chessFromPosition } from "./harness.js";
 
+/**
+ * A board for chessFromPosition from the pieces on it, so positions read as
+ * squares: { e1: "K", a5: "b~" } (FEN letters, "!" guilty, "~" guilty and repenting).
+ */
+function position(pieces) {
+  return [8, 7, 6, 5, 4, 3, 2, 1]
+    .map((rank) => [..."abcdefgh"].map((file) => pieces[`${file}${rank}`] ?? ".").join(""))
+    .join("/");
+}
+
+const TYPES = { pawn: "p", knight: "n", bishop: "b", rook: "r", queen: "q", king: "k" };
+const letter = (type, color) => (color === "white" ? TYPES[type].toUpperCase() : TYPES[type]);
+
 describe("Guilty Chess", () => {
   // ── Becoming guilty ────────────────────────────────────────────────
 
@@ -57,6 +70,35 @@ describe("Guilty Chess", () => {
     }).assertLegalMoves("e5", "e6");
   });
 
+  // Each of these would be check, but the piece is a pacifist
+  it.each([
+    ["queen", { e1: "Q!" }, "e7"],
+    ["rook", { e1: "R!" }, "e7"],
+    ["bishop", { b5: "B!" }, "d7"],
+    ["knight", { d6: "N!" }, "f7"],
+    ["pawn", { d7: "P!" }, "f7"],
+  ])("doesn't let a guilty %s give check", (type, pieces, intoItsPath) => {
+    chessFromPosition(position({ e8: "k", a1: "K", ...pieces }), { variant: "guilty", turn: "black" })
+      .assertCheck(false)
+      .assertLegalMovesInclude("e8", intoItsPath); // the king can step into its line too
+  });
+
+  it("lets a king stand next to a guilty king", () => {
+    chessFromPosition(position({ e8: "k", e6: "K!" }), { variant: "guilty", turn: "black" }).assertLegalMovesInclude(
+      "e8",
+      "d7",
+      "e7",
+      "f7"
+    );
+  });
+
+  it("isn't checkmate when the mating piece is guilty", () => {
+    chessFromPosition(position({ h8: "k", g7: "p", h7: "p", a1: "R!", g1: "K" }), { variant: "guilty" })
+      .play("Ra8") // a back-rank mate, if the rook weren't guilty
+      .assertCheck(false)
+      .assertNotGameOver();
+  });
+
   it("doesn't let a guilty piece give check", () => {
     chessFromPosition("....k.../......../......../......../......../......../......../....R!..K", {
       variant: "guilty",
@@ -74,6 +116,24 @@ describe("Guilty Chess", () => {
     })
       .play("Bd3")
       .assertInnocent("d4", "c4");
+  });
+
+  // Every bishop absolves every guilty piece: either colour, any type. The
+  // bishop moves b1–d3, next to the guilty piece on e4.
+  describe.each(["white", "black"])("a %s bishop", (bishopColor) => {
+    it.each(["white", "black"].flatMap((color) => Object.keys(TYPES).map((type) => [color, type])))(
+      "absolves a guilty %s %s",
+      (color, type) => {
+        const kings = { a1: "K", h5: "k" };
+        if (type === "king") delete kings[color === "white" ? "a1" : "h5"];
+        chessFromPosition(position({ ...kings, b1: letter("bishop", bishopColor), e4: `${letter(type, color)}!` }), {
+          variant: "guilty",
+          turn: bishopColor,
+        })
+          .play("Bbd3") // (from b1: a guilty bishop on e4 could go to d3 too)
+          .assertInnocent("e4");
+      }
+    );
   });
 
   it("doesn't allow a bishop move that absolves an enemy piece checking your king", () => {
@@ -96,6 +156,30 @@ describe("Guilty Chess", () => {
       .assertInnocent("d4");
   });
 
+  it.each(["white", "black"])("absolves a piece that captures and lands next to a %s bishop", (bishopColor) => {
+    chessFromPosition(position({ h8: "k", d4: "p", e3: letter("bishop", bishopColor), f3: "N", h1: "K" }), {
+      variant: "guilty",
+    })
+      .play("Nxd4")
+      .assertBoard({ d4: "wN~" })
+      .play("Kg8")
+      .assertGuilty("d4")
+      .play("Kh2")
+      .assertInnocent("d4");
+  });
+
+  it.each(["white", "black"])("absolves a piece that just stands next to a %s bishop for a turn", (bishopColor) => {
+    chessFromPosition(position({ h8: "k", d5: letter("bishop", bishopColor), b2: "N!", a1: "K" }), {
+      variant: "guilty",
+    })
+      .play("Nc4") // no capture: it only moves next to the bishop
+      .assertBoard({ c4: "wN~" })
+      .play("Kh7")
+      .assertGuilty("c4")
+      .play("Kb1")
+      .assertInnocent("c4");
+  });
+
   it("keeps a piece guilty if it moves away from the bishop", () => {
     chessFromPosition(".......k/......../......../......../...p..../....BN../......../.......K", {
       variant: "guilty",
@@ -116,6 +200,49 @@ describe("Guilty Chess", () => {
       .assertInnocent("g5")
       .play("Ka8")
       .assertLegalMovesInclude("g5", "h6");
+  });
+
+  // ── Check that comes back ──────────────────────────────────────────
+
+  it("lets a king move into a guilty piece's line, which is check once a bishop moves to absolve it", () => {
+    chessFromPosition(position({ e1: "K", a2: "r!", d5: "b", h8: "k" }), { variant: "guilty" })
+      .assertLegalMovesInclude("e1", "e2")
+      .play("Ke2")
+      .assertCheck(false)
+      .play("Bb3") // next to the rook: it's absolved, and attacks along the 2nd rank
+      .assertInnocent("a2")
+      .assertCheck(true);
+  });
+
+  it("lets a king move into a guilty piece's line, which is check once it's stood by a bishop for a turn", () => {
+    chessFromPosition(position({ e1: "K", a2: "r~", b3: "b", h8: "k" }), { variant: "guilty" })
+      .play("Ke2")
+      .assertCheck(false)
+      .play("Kg8") // the end of black's turn: the rook has stood by the bishop long enough
+      .assertInnocent("a2")
+      .assertCheck(true);
+  });
+
+  it("gives triple check: a rook check, a discovered queen check, and a bishop absolving itself", () => {
+    // The black bishop captured last turn, so it's absolved at the end of black's next one
+    const game = chessFromPosition(position({ a5: "b~", h4: "q", g3: "r", f1: "K", h8: "k" }), {
+      variant: "guilty",
+    })
+      .play("Ke1") // into the guilty bishop's line, which isn't check
+      .assertCheck(false)
+      .play("Re3") // the rook checks, uncovers the queen, and the bishop's conscience is clean
+      .assertInnocent("a5")
+      .assertCheck(true)
+      .assertLegalMoves("e1", "d1", "f1"); // only the king can answer three checks
+
+    const checkers = [];
+    for (let r = 0; r < 8; r++) {
+      for (let f = 0; f < 8; f++) {
+        const piece = game.engine.getPiece(r, f);
+        if (piece?.color === "black" && game.engine.doesPieceAttack(r, f, piece, 7, 4)) checkers.push(piece.type);
+      }
+    }
+    expect(checkers.toSorted()).toEqual(["bishop", "queen", "rook"]);
   });
 
   // ── Saving ─────────────────────────────────────────────────────────
