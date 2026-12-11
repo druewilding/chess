@@ -149,6 +149,10 @@ Import `setupGame` and `playMoves` from `./harness.js`. Use `playMoves` to drive
 
 All static files (`index.html`, `game.html`, `js/`, `css/`, `assets/`, `sw.js`, `manifest.json`) are served directly from GitHub Pages. No build step. Hash-based routing (`game.html#gameId`) means the server never needs to handle deep links.
 
+Only releases go live. Run **Release please** by hand (Actions → Release please → Run workflow) to open a pull request with the next version and changelog; merging it makes the release, and **Deploy please** puts that release on Pages. Run Deploy please by hand to deploy the latest release again, name an older one to roll back, or name `main` to deploy it without a release. Both call shared workflows from [druewilding/workflows](https://github.com/druewilding/workflows).
+
+Deploy please writes `js/firebase-config.js` from the `FIREBASE_*` repository variables (not secrets: the live site serves these values anyway, and a shared workflow can't be handed secrets), runs the lint and the tests, then copies the static files above into `_site` for Pages.
+
 ### Backend — Firebase Cloud Function
 
 Push notifications are handled by a single Cloud Function in `functions/index.js`, deployed to Firebase (europe-west1 to match the Realtime Database region). It triggers on writes to `games/{gameId}/lastMoveAt`, which `sendGameState()` in `game-manager.js` touches on every move.

@@ -1,0 +1,61 @@
+name: Deploy please
+
+# Puts a release of chess on GitHub Pages.
+#
+# Only releases go live: merging to main deploys nothing until release please
+# makes a release of it. A new release deploys itself. Run it by hand
+# (Actions → Deploy please → Run workflow) to deploy the latest release again,
+# name another one, e.g. v1.0.1, to roll back, or name main to deploy it
+# without a release.
+#
+# There's no build: it writes js/firebase-config.js from the FIREBASE_*
+# repository variables (Settings → Secrets and variables → Actions →
+# Variables), checks the code, and puts the site's files on Pages. The values
+# aren't secret, since the live site serves them, and a shared workflow can't
+# be handed secrets this way.
+#
+# The steps are shared: https://github.com/druewilding/workflows
+
+on:
+  release:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      version:
+        type: string
+        description: Release to deploy, or main (leave empty for the latest release)
+        required: false
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  deploy-please:
+    uses: druewilding/workflows/.github/workflows/deploy-please.yml@v1
+    with:
+      version: ${{ inputs.version }}
+      build: |
+        npm ci
+        npm run lint:check
+        npm test
+        cat > js/firebase-config.js << 'CONFIG'
+        export default {
+          apiKey: "${{ vars.FIREBASE_API_KEY }}",
+          authDomain: "${{ vars.FIREBASE_AUTH_DOMAIN }}",
+          databaseURL: "${{ vars.FIREBASE_DATABASE_URL }}",
+          projectId: "${{ vars.FIREBASE_PROJECT_ID }}",
+          storageBucket: "${{ vars.FIREBASE_STORAGE_BUCKET }}",
+          messagingSenderId: "${{ vars.FIREBASE_MESSAGING_SENDER_ID }}",
+          appId: "${{ vars.FIREBASE_APP_ID }}",
+          vapidKey: "${{ vars.FIREBASE_VAPID_KEY }}",
+        };
+        CONFIG
+        if grep -q '""' js/firebase-config.js; then
+          echo "::error::Set every FIREBASE_* repository variable first"
+          exit 1
+        fi
+        mkdir _site
+        cp -R index.html game.html manifest.json sw.js css js assets _site/
+      path: _site
