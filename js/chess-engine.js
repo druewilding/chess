@@ -24,6 +24,9 @@ const STRAIGHTS = [
   [0, -1],
   [0, 1],
 ];
+/** Points per piece: for the material advantage, and Risky Chess's scores (a king is 12). */
+export const PIECE_VALUES = { pawn: 1, knight: 3, bishop: 3, rook: 5, queen: 9, amazon: 13, king: 12 };
+
 /** The directions each sliding piece moves in. */
 const DIRECTIONS = { bishop: DIAGONALS, rook: STRAIGHTS, queen: [...DIAGONALS, ...STRAIGHTS] };
 
@@ -217,21 +220,46 @@ export class ChessEngine {
     return true;
   }
 
+  /**
+   * The piece a move would capture (en passant included, castling never), or
+   * null. `move` has fromRank, fromFile, toRank, toFile, and optionally
+   * enPassant and castling, like a pending move in the UI.
+   */
+  pieceCapturedBy(move) {
+    if (move.castling || !this.getPiece(move.fromRank, move.fromFile)) return null;
+    const captured = move.enPassant
+      ? this.getPiece(move.fromRank, move.toFile)
+      : this.getPiece(move.toRank, move.toFile);
+    return captured || null;
+  }
+
+  /**
+   * Each side's points on the board, `{ white, black }`, using PIECE_VALUES.
+   * With `pending` (a move not made yet, as for pieceCapturedBy, plus
+   * promotion), the points as they'd be after it.
+   */
+  materialScores(pending = null) {
+    const scores = { white: 0, black: 0 };
+    for (const row of this.board) {
+      for (const p of row) {
+        if (p) scores[p.color] += PIECE_VALUES[p.type] || 0;
+      }
+    }
+    if (pending) {
+      const captured = this.pieceCapturedBy(pending);
+      if (captured) scores[captured.color] -= PIECE_VALUES[captured.type] || 0;
+      const mover = this.getPiece(pending.fromRank, pending.fromFile);
+      if (mover && pending.promotion) {
+        scores[mover.color] += (PIECE_VALUES[pending.promotion] || 0) - PIECE_VALUES.pawn;
+      }
+    }
+    return scores;
+  }
+
   // Risky Chess: resolve a rule-based ending (50-move, repetition) by comparing
   // board material. The side with more remaining material wins; equal = draw.
   _resolveRiskyBoardPoints(moveData, reason) {
-    const pv = { pawn: 1, knight: 3, bishop: 3, rook: 5, queen: 9, amazon: 13, king: 12 };
-    let whiteScore = 0,
-      blackScore = 0;
-    for (let r = 0; r < 8; r++) {
-      for (let f = 0; f < 8; f++) {
-        const p = this.board[r][f];
-        if (p) {
-          if (p.color === "white") whiteScore += pv[p.type] || 0;
-          else blackScore += pv[p.type] || 0;
-        }
-      }
-    }
+    const { white: whiteScore, black: blackScore } = this.materialScores();
     const diff = Math.abs(whiteScore - blackScore);
     if (whiteScore > blackScore) {
       this.result = "white";
@@ -930,13 +958,11 @@ export class ChessEngine {
     if (this.risky && moveData.captured && moveData.captured.type === "king") {
       moveData.kingCapture = true;
       this.gameOver = true;
-      const RISKY_KING_VALUE = 12;
       const RISKY_TIE_IS_DRAW = true;
-      const pv = { pawn: 1, knight: 3, bishop: 3, rook: 5, queen: 9, amazon: 13, king: RISKY_KING_VALUE };
       let whiteScore = 0,
         blackScore = 0;
-      for (const t of this.capturedPieces.white) whiteScore += pv[t] || 0;
-      for (const t of this.capturedPieces.black) blackScore += pv[t] || 0;
+      for (const t of this.capturedPieces.white) whiteScore += PIECE_VALUES[t] || 0;
+      for (const t of this.capturedPieces.black) blackScore += PIECE_VALUES[t] || 0;
       const diff = Math.abs(whiteScore - blackScore);
       if (whiteScore > blackScore) {
         this.result = "white";

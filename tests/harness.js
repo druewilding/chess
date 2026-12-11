@@ -22,9 +22,9 @@
 //     .assertTurn('black');
 
 import { ChessEngine } from "../js/chess-engine.js";
+import { engineFlags, VARIANTS } from "../js/variants.js";
 import { parseAlgebraic } from "./parse-notation.js";
 
-const PIECE_VALUES = { pawn: 1, knight: 3, bishop: 3, rook: 5, queen: 9, amazon: 13 };
 const FILES = "abcdefgh";
 const RANKS = "87654321";
 
@@ -51,47 +51,26 @@ function sortPieces(arr) {
   return [...arr].sort((a, b) => order.indexOf(a) - order.indexOf(b));
 }
 
-/** Compute material score for a color by scanning the board. */
-function boardMaterialScore(engine, color) {
-  let total = 0;
-  for (let r = 0; r < 8; r++) {
-    for (let f = 0; f < 8; f++) {
-      const p = engine.board[r][f];
-      if (p && p.color === color) total += PIECE_VALUES[p.type] || 0;
+/**
+ * Material advantage from white's side (positive = white ahead), after `pending` if given.
+ * Kings count as 12, as in the capture pens, so outside Risky Chess both need to be on the board.
+ */
+function materialAdvantage(engine, pending = null) {
+  for (const color of ["white", "black"]) {
+    const hasKing = engine.board.some((row) => row.some((p) => p?.type === "king" && p.color === color));
+    if (!hasKing && !engine.risky) {
+      throw new Error(`No ${color} king: material counts kings as 12, so give the position both kings`);
     }
   }
-  return total;
+  const { white, black } = engine.materialScores(pending);
+  return white - black;
 }
 
-/** Compute material advantage (white's perspective: positive = white ahead). */
-function materialAdvantage(engine) {
-  return boardMaterialScore(engine, "white") - boardMaterialScore(engine, "black");
-}
-
-// ── Preview helpers (replicates chess-ui.js pending-move logic) ──────
-
-function computePreviewMaterial(engine, pending) {
-  let whiteScore = boardMaterialScore(engine, "white");
-  let blackScore = boardMaterialScore(engine, "black");
-
-  const movingPiece = engine.getPiece(pending.fromRank, pending.fromFile);
-  const capturedPiece = pending.enPassant
-    ? engine.getPiece(pending.fromRank, pending.toFile)
-    : engine.getPiece(pending.toRank, pending.toFile);
-
-  if (movingPiece && capturedPiece && !pending.castling) {
-    const val = PIECE_VALUES[capturedPiece.type] || 0;
-    if (capturedPiece.color === "white") whiteScore -= val;
-    else blackScore -= val;
-  }
-
-  if (pending.promotion && movingPiece) {
-    const gain = (PIECE_VALUES[pending.promotion] || 0) - (PIECE_VALUES["pawn"] || 0);
-    if (movingPiece.color === "white") whiteScore += gain;
-    else blackScore += gain;
-  }
-
-  return whiteScore - blackScore;
+/** The engine options for a variant id, or "standard" for none. */
+function variantOptions(variant) {
+  if (variant === "standard") return {};
+  if (!VARIANTS.some((v) => v.id === variant)) throw new Error(`Unknown variant: "${variant}"`);
+  return engineFlags(variant);
 }
 
 // ── ChessTestGame ───────────────────────────────────────────────────
@@ -207,13 +186,7 @@ class ChessTestGame {
     if (this._viewIndex !== null) {
       // Build a temporary engine from the snapshot
       const snap = this._snapshots[this._viewIndex];
-      const tmp = new ChessEngine({
-        iceskate: this.engine.iceskate,
-        angry: this.engine.angry,
-        dark: this.engine.dark,
-        superchess: this.engine.superchess,
-        risky: this.engine.risky,
-      });
+      const tmp = new ChessEngine(this.engine.variantFlags());
       tmp.deserialize(JSON.parse(JSON.stringify(snap)));
       return tmp;
     }
@@ -417,7 +390,7 @@ class ChessTestGame {
   assertPreviewMaterial(expected) {
     if (!this._pending) throw new Error("No preview active. Call .preview() first.");
 
-    const actual = computePreviewMaterial(this.engine, this._pending);
+    const actual = materialAdvantage(this.engine, this._pending);
     if (actual !== expected) {
       throw new Error(`Preview material advantage: expected ${expected}, got ${actual}`);
     }
@@ -554,35 +527,7 @@ class ChessTestGame {
  * @returns {ChessTestGame}
  */
 export function chess(variant = "standard", options = {}) {
-  const engineOpts = {};
-
-  switch (variant) {
-    case "iceskate":
-      engineOpts.iceskate = true;
-      break;
-    case "angry":
-      engineOpts.angry = true;
-      break;
-    case "dark":
-      engineOpts.dark = true;
-      break;
-    case "risky":
-      engineOpts.risky = true;
-      break;
-    case "superchess":
-      // superchess isn't a constructor option — set after creation
-      break;
-    case "standard":
-      break;
-    default:
-      throw new Error(`Unknown variant: "${variant}"`);
-  }
-
-  const engine = new ChessEngine(engineOpts);
-
-  if (variant === "superchess") {
-    engine.superchess = true;
-  }
+  const engine = new ChessEngine(variantOptions(variant));
 
   if (options.chess960) {
     engine.setup960();
@@ -599,15 +544,7 @@ export function chess(variant = "standard", options = {}) {
  * @returns {ChessTestGame}
  */
 export function chessFromPosition(fen, opts = {}) {
-  const variant = opts.variant || "standard";
-  const engineOpts = {};
-  if (variant === "iceskate") engineOpts.iceskate = true;
-  if (variant === "angry") engineOpts.angry = true;
-  if (variant === "dark") engineOpts.dark = true;
-  if (variant === "risky") engineOpts.risky = true;
-
-  const engine = new ChessEngine(engineOpts);
-  if (variant === "superchess") engine.superchess = true;
+  const engine = new ChessEngine(variantOptions(opts.variant || "standard"));
 
   // Parse FEN board
   const fenSymbols = {

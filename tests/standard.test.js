@@ -1,5 +1,6 @@
-import { describe, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
+import { ChessEngine } from "../js/chess-engine.js";
 import { chess, chessFromPosition } from "./harness.js";
 
 describe("Standard Chess", () => {
@@ -196,5 +197,41 @@ describe("Standard Chess", () => {
       .assertTurn("white")
       .assertEmpty("f3")
       .assertPiece("g1", "knight", "white");
+  });
+});
+
+// The capture pens' points come from the engine, so the UI and these tests agree.
+describe("Material", () => {
+  it("counts each side's points on the board, kings as 12", () => {
+    expect(new ChessEngine().materialScores()).toEqual({ white: 51, black: 51 });
+  });
+
+  it("counts a pending capture as made", () => {
+    const engine = new ChessEngine();
+    engine.makeMove(6, 4, 4, 4); // e4
+    engine.makeMove(1, 3, 3, 3); // d5
+    expect(engine.materialScores({ fromRank: 4, fromFile: 4, toRank: 3, toFile: 3 })).toEqual({
+      white: 51,
+      black: 50,
+    });
+  });
+
+  it("counts an en passant capture", () => {
+    chessFromPosition("....k.../......../......../...pP.../......../......../......../....K...", {
+      enPassant: "d6",
+    })
+      .preview("exd6")
+      .assertPreviewMaterial(1);
+  });
+
+  it("never counts castling as a capture, even onto the castling rook (Chess960)", () => {
+    const engine = new ChessEngine();
+    expect(engine.pieceCapturedBy({ fromRank: 7, fromFile: 4, toRank: 7, toFile: 7, castling: "king" })).toBe(null);
+  });
+
+  it("counts a pending promotion", () => {
+    chessFromPosition("....k.../.P....../......../......../......../......../......../....K...")
+      .preview("b8=Q")
+      .assertPreviewMaterial(9);
   });
 });

@@ -23,58 +23,14 @@
 
 import { expect } from "@playwright/test";
 
+import { parseSan } from "../parse-notation.js";
+
 const BASE = "http://localhost:3847";
-const FILES = "abcdefgh";
-const RANKS = "87654321"; // rank index 0 = "8", 7 = "1"
 
 const PIECE_ORDER = ["pawn", "knight", "bishop", "rook", "queen", "amazon"];
 
 function sortPieces(arr) {
   return [...arr].sort((a, b) => PIECE_ORDER.indexOf(a) - PIECE_ORDER.indexOf(b));
-}
-
-// ── Move‑notation parser (minimal, mirrors tests/parse-notation.js) ─
-
-function parseNotation(san) {
-  let s = san.replace(/[+#*$@!?]+$/, "").trim();
-
-  // Castling
-  if (s === "O-O" || s === "0-0") return { castle: "king" };
-  if (s === "O-O-O" || s === "0-0-0") return { castle: "queen" };
-
-  // Promotion
-  let promotion = null;
-  const promoMatch = s.match(/=([QRBNKA])$/i);
-  if (promoMatch) {
-    const map = { K: "knight", Q: "queen", R: "rook", B: "bishop", N: "knight", A: "amazon" };
-    promotion = map[promoMatch[1].toUpperCase()];
-    s = s.replace(/=[QRBNKA]$/i, "");
-  }
-
-  // Piece type
-  const symbols = { K: "king", Q: "queen", R: "rook", B: "bishop", N: "knight", A: "amazon" };
-  let pieceType = "pawn";
-  if (/^[KQRBNKA]/.test(s)) {
-    pieceType = symbols[s[0]];
-    s = s.slice(1);
-  }
-
-  s = s.replace(/x/g, "");
-  if (s.length < 2) throw new Error(`Cannot parse: "${san}"`);
-
-  const toFile = FILES.indexOf(s[s.length - 2]);
-  const toRank = RANKS.indexOf(s[s.length - 1]);
-  if (toFile < 0 || toRank < 0) throw new Error(`Bad target in "${san}"`);
-
-  const disambig = s.slice(0, -2);
-  let disambigFile = null;
-  let disambigRank = null;
-  for (const ch of disambig) {
-    if (FILES.includes(ch)) disambigFile = FILES.indexOf(ch);
-    else if (RANKS.includes(ch)) disambigRank = RANKS.indexOf(ch);
-  }
-
-  return { pieceType, toRank, toFile, disambigFile, disambigRank, promotion };
 }
 
 // ── Read captures from the DOM ───────────────────────────────────────
@@ -131,6 +87,21 @@ async function readCapturesWithPreview(page) {
   });
 }
 
+/**
+ * How many moves a page's game has at its live position, even while it's
+ * reviewing an earlier one ("Move 3 / 12"). Runs in the page.
+ */
+function liveMoveCount() {
+  const reviewing = document.getElementById("game-status").textContent.match(/^Move \d+ \/ (\d+)/);
+  return reviewing ? Number(reviewing[1]) : engine.moveHistory.length;
+}
+
+/** Delete a test game. The database rules let anyone write a game, so this needs no sign-in. */
+async function deleteGame(databaseURL, gameCode) {
+  const response = await fetch(`${databaseURL}/games/${gameCode}.json`, { method: "DELETE" });
+  if (!response.ok) throw new Error(`Couldn't delete test game ${gameCode}: ${response.status}`);
+}
+
 // ── TwoPlayerGame ────────────────────────────────────────────────────
 
 export class TwoPlayerGame {
@@ -138,8 +109,10 @@ export class TwoPlayerGame {
    * @param {import("@playwright/test").Page} whitePage
    * @param {import("@playwright/test").Page} blackPage
    */
-  constructor(whitePage, blackPage) {
+  constructor(whitePage, blackPage, gameCode, databaseURL) {
     this.pages = { white: whitePage, black: blackPage };
+    this.gameCode = gameCode;
+    this.databaseURL = databaseURL;
     this._moveCount = 0; // total half-moves played
   }
 
@@ -153,58 +126,72 @@ export class TwoPlayerGame {
    */
   static async create(browser, variant, creatorColor = "white") {
     // ── Player 1: create the game ─────────────────────────────────
-    const ctx1 = await browser.newContext();
-    const p1 = await ctx1.newPage();
-    await p1.goto(`${BASE}/index.html`);
+    const contexts = [];
+    let gameCode = null;
+    let databaseURL = null;
+    try {
+      const ctx1 = await browser.newContext();
+      contexts.push(ctx1);
+      const p1 = await ctx1.newPage();
+      await p1.goto(`${BASE}/index.html`);
+      // Read now, while the page is sure to be working, for deleting the game later
+      ({ databaseURL } = await p1.evaluate(() => import("./js/firebase-config.js").then((module) => module.default)));
 
-    // Fill in the new game form: variant, Chess960, opponent and colour
-    const is960 = variant.endsWith("-960");
-    const variantId = is960 ? variant.slice(0, -4) : variant;
-    const variantOption = p1.locator(`#variant-${variantId}`);
-    if ((await variantOption.count()) === 0) throw new Error(`Unknown variant: "${variant}"`);
+      // Fill in the new game form: variant, Chess960, opponent and colour
+      const is960 = variant.endsWith("-960");
+      const variantId = is960 ? variant.slice(0, -4) : variant;
+      const variantOption = p1.locator(`#variant-${variantId}`);
+      if ((await variantOption.count()) === 0) throw new Error(`Unknown variant: "${variant}"`);
 
-    await variantOption.check({ force: true });
-    // The switch's input is visually hidden, so a forced click lands beside it.
-    // Clicking it in the page toggles it and fires "change" like a real click.
-    await p1.locator("#chess960").evaluate((input, on) => {
-      if (input.checked !== on) input.click();
-    }, is960);
-    await p1.locator("#opponent-friend").check({ force: true });
-    await p1.locator(`#color-${creatorColor}`).check({ force: true });
-    await p1.click("#btn-start");
+      await variantOption.check({ force: true });
+      // The switch's input is visually hidden, so a forced click lands beside it.
+      // Clicking it in the page toggles it and fires "change" like a real click.
+      await p1.locator("#chess960").evaluate((input, on) => {
+        if (input.checked !== on) input.click();
+      }, is960);
+      await p1.locator("#opponent-friend").check({ force: true });
+      await p1.locator(`#color-${creatorColor}`).check({ force: true });
+      await p1.click("#btn-start");
 
-    // Wait for navigation to game.html (serve may strip the .html extension)
-    await p1.waitForURL(/game(\.html)?#/);
+      // Wait for navigation to game.html (serve may strip the .html extension)
+      await p1.waitForURL(/game(\.html)?#/);
 
-    // Wait for the waiting overlay to appear (has the game code)
-    await p1.waitForSelector("#game-code-display");
-    const gameCode = await p1.textContent("#game-code-display");
+      // Wait for the waiting overlay to appear (has the game code)
+      await p1.waitForSelector("#game-code-display");
+      gameCode = await p1.textContent("#game-code-display");
 
-    // ── Player 2: join the game ───────────────────────────────────
-    const ctx2 = await browser.newContext();
-    const p2 = await ctx2.newPage();
-    await p2.goto(`${BASE}/game.html#${gameCode}`);
+      // ── Player 2: join the game ───────────────────────────────────
+      const ctx2 = await browser.newContext();
+      contexts.push(ctx2);
+      const p2 = await ctx2.newPage();
+      await p2.goto(`${BASE}/game.html#${gameCode}`);
 
-    // Wait for both pages to be active (waiting overlay hidden on p1)
-    await p1.waitForFunction(() => document.getElementById("waiting-overlay").hidden, { timeout: 15_000 });
+      // Wait for both pages to be active (waiting overlay hidden on p1)
+      await p1.waitForFunction(() => document.getElementById("waiting-overlay").hidden, { timeout: 15_000 });
 
-    // Wait for p2 to have the board rendered
-    await p2.waitForSelector("#chess-board .square", { timeout: 10_000 });
+      // Wait for p2 to have the board rendered
+      await p2.waitForSelector("#chess-board .square", { timeout: 10_000 });
 
-    // Wait for white page to be interactive (it's white's turn first)
-    const whitePage = creatorColor === "white" ? p1 : p2;
-    const blackPage = creatorColor === "white" ? p2 : p1;
+      // Wait for white page to be interactive (it's white's turn first)
+      const whitePage = creatorColor === "white" ? p1 : p2;
+      const blackPage = creatorColor === "white" ? p2 : p1;
 
-    // Give Firebase a moment to fully sync both sides
-    await whitePage.waitForFunction(
-      () => {
-        const status = document.getElementById("game-status");
-        return status && status.textContent.includes("Your turn");
-      },
-      { timeout: 10_000 }
-    );
+      // Give Firebase a moment to fully sync both sides
+      await whitePage.waitForFunction(
+        () => {
+          const status = document.getElementById("game-status");
+          return status && status.textContent.includes("Your turn");
+        },
+        { timeout: 10_000 }
+      );
 
-    return new TwoPlayerGame(whitePage, blackPage);
+      return new TwoPlayerGame(whitePage, blackPage, gameCode, databaseURL);
+    } catch (error) {
+      // The test never gets a game to close, so tidy up here
+      await Promise.allSettled(contexts.map((context) => context.close()));
+      if (gameCode && databaseURL) await deleteGame(databaseURL, gameCode).catch(() => {});
+      throw error;
+    }
   }
 
   /** Get the page for the side whose turn it is. */
@@ -245,7 +232,7 @@ export class TwoPlayerGame {
    */
   async preview(notation) {
     const page = this.activePage;
-    const parsed = parseNotation(notation);
+    const parsed = parseSan(notation);
 
     if (parsed.castle) {
       await this._playCastling(page, parsed.castle);
@@ -305,7 +292,7 @@ export class TwoPlayerGame {
 
   async _playOne(notation) {
     const page = this.activePage;
-    const parsed = parseNotation(notation);
+    const parsed = parseSan(notation);
 
     if (parsed.castle) {
       await this._playCastling(page, parsed.castle);
@@ -494,15 +481,41 @@ export class TwoPlayerGame {
 
     // First go to start (force: true because the button may be disabled when already at position 0)
     await page.click("#btn-review-start", { force: true });
-    await page.waitForTimeout(300);
+    await this._waitForReview(page, 0);
 
     // Then step forward to the desired position
-    for (let i = 0; i < moveIndex; i++) {
-      await page.click("#btn-review-next");
-      await page.waitForTimeout(200);
-    }
+    for (let i = 0; i < moveIndex; i++) await this.reviewNext(color);
 
     return this;
+  }
+
+  /** Step a player's review on by one move. Call goToMove first. */
+  async reviewNext(color) {
+    const page = this.pages[color];
+    const status = await page.textContent("#game-status");
+    const reviewing = status.match(/^Move (\d+) \//);
+    if (!reviewing) throw new Error(`${color} isn't reviewing the game (call goToMove first): "${status}"`);
+    await page.click("#btn-review-next");
+    await this._waitForReview(page, Number(reviewing[1]) + 1);
+    return this;
+  }
+
+  /**
+   * Wait until a page shows the position after move `index` (the live one once
+   * it's reached, or when `index` is null), with no move sliding across the board.
+   */
+  async _waitForReview(page, index) {
+    await page.waitForFunction(
+      (index) => {
+        if (document.querySelector("body > img.piece")) return false; // a move is animating
+        const reviewing = document.getElementById("game-status").textContent.match(/^Move (\d+) \//);
+        // Out of review, the page's engine is at the live position
+        if (!reviewing) return index === null || index >= engine.moveHistory.length;
+        return reviewing[1] === String(index);
+      },
+      index,
+      { timeout: 5_000 }
+    );
   }
 
   /**
@@ -512,7 +525,7 @@ export class TwoPlayerGame {
   async goToLive(color) {
     const page = this.pages[color];
     await page.click("#btn-review-end", { force: true });
-    await page.waitForTimeout(300);
+    await this._waitForReview(page, null);
     return this;
   }
 
@@ -577,8 +590,14 @@ export class TwoPlayerGame {
       { timeout: 15_000 }
     );
 
-    // Small additional settle time for capture pen rendering
-    await page.waitForTimeout(500);
+    // Wait until it has every move the other player's page has, and none is still animating
+    const other = this.pages[color === "white" ? "black" : "white"];
+    const moves = await other.evaluate(liveMoveCount);
+    await page.waitForFunction(
+      (moves) => engine.moveHistory.length === moves && !document.querySelector("body > img.piece"),
+      moves,
+      { timeout: 15_000 }
+    );
   }
 
   // ── Game actions ───────────────────────────────────────────────────
@@ -647,9 +666,9 @@ export class TwoPlayerGame {
 
   // ── Cleanup ────────────────────────────────────────────────────────
 
+  /** Close both players' browsers, then delete the game from the database. */
   async close() {
-    for (const page of Object.values(this.pages)) {
-      await page.context().close();
-    }
+    await Promise.allSettled(Object.values(this.pages).map((page) => page.context().close()));
+    await deleteGame(this.databaseURL, this.gameCode);
   }
 }

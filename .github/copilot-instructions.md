@@ -123,10 +123,12 @@ A GitHub Actions workflow (`.github/workflows/test.yml`) runs `npm test` automat
 
 ### Test harness
 
-`tests/harness.js` exports two helpers used by every test file:
+`tests/harness.js` is a chainable way to play and check games against the engine:
 
-- **`setupGame(variant, options)`** — creates a `ChessEngine` and `ChessUI` pair pre-configured for the given variant string (`'standard'`, `'angry'`, `'dark'`, `'iceskate'`, `'superchess'`, `'risky'`). Accepts an optional `{ chess960: true }` option.
-- **`playMoves(ui, moves)`** — drives the UI through an array of algebraic-style move strings (parsed by `tests/parse-notation.js`), automatically handling two-click selection + confirmation and the confirm-move flow.
+- **`chess(variant, { chess960 })`** starts a game for a variant id from `js/variants.js`, or `"standard"`.
+- **`chessFromPosition(fen, { variant, turn, castling, enPassant })`** starts from a board (ranks separated by `/`, `.` for an empty square). Give it both kings: material counts a king as 12, so the material checks refuse a position without one (except in Risky Chess).
+- `.play("e4", "e5", …)` plays moves in algebraic notation (read by `tests/parse-notation.js`). `.preview()`, `.commitPreview()` and `.cancelPreview()` act like the confirm-move bar, and `.goToMove(n)` and `.goToLive()` like history review.
+- `.assert…()` checks the board, turn, captures, material, previews, notation, legal moves and endings. Material comes from `engine.materialScores()`, which the capture pens use too.
 
 ### Test files
 
@@ -137,11 +139,12 @@ A GitHub Actions workflow (`.github/workflows/test.yml`) runs `npm test` automat
 | `tests/dark.test.js`       | Rules unchanged vs standard, Scholar's mate, en passant, castling, pending-move preview, history navigation                                                                                            |
 | `tests/iceskate.test.js`   | Forced maximum slide, check-blocking exception, knight behaviour, captures at max distance, capture accounting, pending-move preview                                                                   |
 | `tests/superchess.test.js` | Amazon promotion, promotion capture accounting, amazon queen/knight movement, amazon checkmate, history navigation, other promotion options                                                            |
+| `tests/variants.test.js`   | The variant list and keys, and checks every variant gets: an opening, saving and loading, Chess960                                                                                                     |
 | `tests/risky.test.js`      | No-check rules, king capture, point-based scoring, castling through check, pinned pieces move freely, en passant, promotion, 50-move rule, threefold repetition, notation, serialisation, move preview |
 
 ### Adding tests
 
-Import `setupGame` and `playMoves` from `./harness.js`. Use `playMoves` to drive the board to a known position, then assert on `engine.board`, `engine.capturedPieces`, `engine.moveHistory`, `engine.gameOver`, or UI properties such as `ui.materialScore`.
+Add rule tests to the variant's own file, starting from `chess()` or `chessFromPosition()`. `tests/variants.test.js` runs a few checks on every variant in `VARIANTS` (an opening, saving and loading, Chess960), so a new variant gets those without writing them.
 
 ## Deployment
 

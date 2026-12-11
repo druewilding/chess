@@ -7,21 +7,17 @@ const FILES = "abcdefgh";
 const RANKS = "87654321"; // rank 0 = '8', rank 7 = '1'
 
 /**
- * Parse an algebraic notation string and find the matching legal move
- * on the given engine. Returns { fromRank, fromFile, toRank, toFile, promotion, castling }
- * or throws if no matching move is found.
+ * Read an algebraic notation string, without a board. Returns { castle: "king" | "queen" }
+ * for castling, otherwise { pieceType, toRank, toFile, disambigFile, disambigRank, promotion }.
+ * The browser tests use this too, and find the move in the page's engine.
  */
-export function parseAlgebraic(engine, notation) {
+export function parseSan(notation) {
   // Strip decorative suffixes
   let san = notation.replace(/[+#*$@!?]+$/, "").trim();
 
   // --- Castling ---
-  if (san === "O-O" || san === "0-0") {
-    return findCastlingMove(engine, "king");
-  }
-  if (san === "O-O-O" || san === "0-0-0") {
-    return findCastlingMove(engine, "queen");
-  }
+  if (san === "O-O" || san === "0-0") return { castle: "king" };
+  if (san === "O-O-O" || san === "0-0-0") return { castle: "queen" };
 
   // --- Promotion ---
   let promotion = null;
@@ -49,9 +45,9 @@ export function parseAlgebraic(engine, notation) {
     throw new Error(`Cannot parse notation: "${notation}" — remaining "${san}" too short`);
   }
 
-  const targetFile = FILES.indexOf(san[san.length - 2]);
-  const targetRank = RANKS.indexOf(san[san.length - 1]);
-  if (targetFile < 0 || targetRank < 0) {
+  const toFile = FILES.indexOf(san[san.length - 2]);
+  const toRank = RANKS.indexOf(san[san.length - 1]);
+  if (toFile < 0 || toRank < 0) {
     throw new Error(`Cannot parse target square in "${notation}" — got "${san.slice(-2)}"`);
   }
 
@@ -63,6 +59,19 @@ export function parseAlgebraic(engine, notation) {
     if (FILES.includes(ch)) disambigFile = FILES.indexOf(ch);
     else if (RANKS.includes(ch)) disambigRank = RANKS.indexOf(ch);
   }
+
+  return { pieceType, toRank, toFile, disambigFile, disambigRank, promotion };
+}
+
+/**
+ * Parse an algebraic notation string and find the matching legal move
+ * on the given engine. Returns { fromRank, fromFile, toRank, toFile, promotion, castling }
+ * or throws if no matching move is found.
+ */
+export function parseAlgebraic(engine, notation) {
+  const parsed = parseSan(notation);
+  if (parsed.castle) return findCastlingMove(engine, parsed.castle);
+  const { pieceType, toRank: targetRank, toFile: targetFile, disambigFile, disambigRank, promotion } = parsed;
 
   // --- Find the matching legal move ---
   const candidates = [];

@@ -634,61 +634,11 @@ export class ChessUI {
 
   updateCapturedPieces(capturedDisplayWhite, capturedDisplayBlack) {
     const typeOrder = ["pawn", "knight", "bishop", "rook", "queen", "amazon", "king"];
-    const pieceValues = { pawn: 1, knight: 3, bishop: 3, rook: 5, queen: 9, amazon: 13, king: 12 };
-
-    // Check for a pending capture from the confirm-move preview
-    let pendingCapture = null; // { capturedBy: 'white'|'black', type: string }
-    if (this.pendingMoveConfirm) {
-      const { fromRank, fromFile, toRank, toFile, enPassant } = this.pendingMoveConfirm;
-      const movingPiece = this.engine.getPiece(fromRank, fromFile);
-      const capturedPiece = enPassant ? this.engine.getPiece(fromRank, toFile) : this.engine.getPiece(toRank, toFile);
-      if (movingPiece && capturedPiece) {
-        pendingCapture = { capturedBy: movingPiece.color, type: capturedPiece.type };
-      }
-    }
-
-    // Score by live board so promotions count automatically
-    let whiteOnBoard = 0,
-      blackOnBoard = 0;
-    for (let r = 0; r < 8; r++) {
-      for (let f = 0; f < 8; f++) {
-        const p = this.engine.board[r][f];
-        if (!p) continue;
-        const v = pieceValues[p.type] || 0;
-        if (p.color === "white") whiteOnBoard += v;
-        else blackOnBoard += v;
-      }
-    }
-
-    // Adjust scores to reflect the pending capture and/or promotion
-    let previewWhiteScore = whiteOnBoard;
-    let previewBlackScore = blackOnBoard;
-    if (pendingCapture) {
-      const val = pieceValues[pendingCapture.type] || 0;
-      if (pendingCapture.capturedBy === "white") {
-        // Check if this is a friendly capture (angry chess)
-        const capturedPiece = this.pendingMoveConfirm.enPassant
-          ? this.engine.getPiece(this.pendingMoveConfirm.fromRank, this.pendingMoveConfirm.toFile)
-          : this.engine.getPiece(this.pendingMoveConfirm.toRank, this.pendingMoveConfirm.toFile);
-        if (capturedPiece && capturedPiece.color === "white") previewWhiteScore -= val;
-        else previewBlackScore -= val;
-      } else {
-        const capturedPiece = this.pendingMoveConfirm.enPassant
-          ? this.engine.getPiece(this.pendingMoveConfirm.fromRank, this.pendingMoveConfirm.toFile)
-          : this.engine.getPiece(this.pendingMoveConfirm.toRank, this.pendingMoveConfirm.toFile);
-        if (capturedPiece && capturedPiece.color === "black") previewBlackScore -= val;
-        else previewWhiteScore -= val;
-      }
-    }
-    if (this.pendingMoveConfirm?.promotion) {
-      const { fromRank, fromFile, promotion } = this.pendingMoveConfirm;
-      const movingPiece = this.engine.getPiece(fromRank, fromFile);
-      if (movingPiece) {
-        const promotionGain = (pieceValues[promotion] || 0) - (pieceValues["pawn"] || 0);
-        if (movingPiece.color === "white") previewWhiteScore += promotionGain;
-        else previewBlackScore += promotionGain;
-      }
-    }
+    // The confirm-move preview's move, if any, and what it would capture
+    const pending = this.pendingMoveConfirm;
+    const pendingCapture = pending ? this.engine.pieceCapturedBy(pending) : null;
+    const now = this.engine.materialScores();
+    const after = this.engine.materialScores(pending);
 
     const render = (el, pieces, previewPieceType, color, advantage, isAdvantagePreview) => {
       if (!el) return;
@@ -736,28 +686,17 @@ export class ChessUI {
       }
     };
 
-    const previewWhiteAdv = Math.max(0, previewWhiteScore - previewBlackScore);
-    const previewBlackAdv = Math.max(0, previewBlackScore - previewWhiteScore);
-    const currentWhiteAdv = Math.max(0, whiteOnBoard - blackOnBoard);
-    const currentBlackAdv = Math.max(0, blackOnBoard - whiteOnBoard);
+    const previewWhiteAdv = Math.max(0, after.white - after.black);
+    const previewBlackAdv = Math.max(0, after.black - after.white);
+    const currentWhiteAdv = Math.max(0, now.white - now.black);
+    const currentBlackAdv = Math.max(0, now.black - now.white);
 
-    // For friendly captures (angry chess), credit opponent's capture list
+    // A captured piece goes in the other side's pen: the capturer's, or for a
+    // capture of one's own piece (Angry Chess), the opponent's
     let whitePreviewType = null;
     let blackPreviewType = null;
-    if (pendingCapture) {
-      const capturedPiece = this.pendingMoveConfirm.enPassant
-        ? this.engine.getPiece(this.pendingMoveConfirm.fromRank, this.pendingMoveConfirm.toFile)
-        : this.engine.getPiece(this.pendingMoveConfirm.toRank, this.pendingMoveConfirm.toFile);
-      if (capturedPiece && capturedPiece.color === pendingCapture.capturedBy) {
-        // Friendly capture: credit opponent
-        const opponent = pendingCapture.capturedBy === "white" ? "black" : "white";
-        if (opponent === "white") whitePreviewType = pendingCapture.type;
-        else blackPreviewType = pendingCapture.type;
-      } else {
-        if (pendingCapture.capturedBy === "white") whitePreviewType = pendingCapture.type;
-        else blackPreviewType = pendingCapture.type;
-      }
-    }
+    if (pendingCapture?.color === "black") whitePreviewType = pendingCapture.type;
+    if (pendingCapture?.color === "white") blackPreviewType = pendingCapture.type;
 
     // For a pending promotion, compute adjusted capture lists so the displayed
     // piece icons match what they'll look like after confirmation.

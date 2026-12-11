@@ -8,13 +8,8 @@ describe("Angry Chess", () => {
 
   it("can capture own pieces (except king)", () => {
     chess("angry")
-      .play("e4", "e5", "Nf3", "Nc6", "Bc4")
-      // White bishop on c4 — it's now black's turn, so let's check white moves after black plays
-      .play("d6")
-      // Now it's white's turn. White bishop on c4 can capture friendly pawn on d3? No, d3 is empty.
-      // Let's check that Nf3 can capture own pawn on d2 — but d2 pawn blocks.
-      // Actually, Nf3 can reach d2 via knight move. d2 has a white pawn.
-      .assertLegalMovesInclude("f3", "d2") // knight can capture own pawn on d2
+      .play("e4", "e5", "Nf3", "Nc6", "Bc4", "d6")
+      .assertLegalMovesInclude("f3", "d2") // the knight can take its own pawn on d2
       .play("Nfxd2")
       .assertCaptures({ white: [], black: ["pawn"] }) // friendly capture credited to opponent
       .assertMaterial(-1);
