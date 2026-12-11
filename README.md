@@ -138,6 +138,8 @@ cp .env.example .env
 ./start.sh
 ```
 
+`start.sh` writes `js/firebase-config.js` from `.env`, then serves the site. Once that file's there, `npm run dev` serves it on [localhost:6772](http://localhost:6772) without rewriting it.
+
 No build step required. Multiplayer and push notifications require a Firebase project configured via `.env`.
 
 ## Firebase Database Security Rules

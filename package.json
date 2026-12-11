@@ -16,6 +16,7 @@
   },
   "type": "module",
   "scripts": {
+    "dev": "serve . -l 6772 --no-clipboard",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint --fix",
