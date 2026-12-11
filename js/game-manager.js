@@ -1,6 +1,7 @@
 // Game Manager - handles Firebase sync, game creation/joining
 
 import firebaseConfig from "./firebase-config.js";
+import { variantName } from "./variants.js";
 
 export class GameManager {
   constructor() {
@@ -47,6 +48,8 @@ export class GameManager {
 
     const gameData = {
       variant,
+      // For the push notifications' titles (functions/ can't read js/variants.js)
+      variantName: variantName(variant),
       status: "waiting", // waiting, active, finished
       players: {
         [creatorColor]: { connected: true, joinedAt: Date.now() },

@@ -1,35 +1,47 @@
 // Chess Engine - handles all game rules, move validation, and state
-// Designed with configurable max distance per piece type for future variants
+
+import { VARIANTS } from "./variants.js";
+
+// One flag per variant, named after its id in js/variants.js. Where each
+// variant's rule lives:
+// - iceskate: sliding pieces must go as far as they can (getLegalMoves)
+// - angry: pieces can capture their own, except the king (landing)
+// - dark: enemies are hidden (the UI only: the rules are standard)
+// - superchess: pawns may promote to an Amazon, a queen and knight in one (getPawnMoves)
+// - risky: no check, kings can be captured, and the game ends with most points
+//   winning (landing, getLegalMoves, getKingMoves, canCastle, makeMove)
+const VARIANT_IDS = VARIANTS.map((variant) => variant.id);
+
+const DIAGONALS = [
+  [-1, -1],
+  [-1, 1],
+  [1, -1],
+  [1, 1],
+];
+const STRAIGHTS = [
+  [-1, 0],
+  [1, 0],
+  [0, -1],
+  [0, 1],
+];
+/** The directions each sliding piece moves in. */
+const DIRECTIONS = { bishop: DIAGONALS, rook: STRAIGHTS, queen: [...DIAGONALS, ...STRAIGHTS] };
 
 export class ChessEngine {
+  /** `options` turns variants on, e.g. `{ risky: true }`. */
   constructor(options = {}) {
-    // Max sliding distance per piece type (null = unlimited)
-    // This enables future "limited movement" variant
-    this.maxDistance = {
-      bishop: options.maxBishopDistance || null,
-      rook: options.maxRookDistance || null,
-      queen: options.maxQueenDistance || null,
-    };
-
-    // Ice Skate Chess: sliding pieces must travel the maximum distance in each
-    // direction — they cannot choose to stop early.
-    this.iceskate = options.iceskate || false;
-
-    // Angry Chess: pieces can capture their own pieces (except the king).
-    this.angry = options.angry || false;
-
-    // Dark Chess: board is shrouded in darkness; enemy pieces hidden until
-    // a friendly piece "shines a torch" (is selected) to reveal its targets.
-    this.dark = options.dark || false;
-
-    // Superchess: pawns may promote to an Amazon (queen + knight combo piece).
-    this.superchess = options.superchess || false;
-
-    // Risky Chess: no check/checkmate — kings can be captured like any other piece.
-    // Game ends when a king is taken; winner determined by total capture points.
-    this.risky = options.risky || false;
-
+    this.setVariantFlags(options);
     this.reset();
+  }
+
+  /** Set every variant flag from `flags`, leaving out ones that aren't given. */
+  setVariantFlags(flags) {
+    for (const id of VARIANT_IDS) this[id] = Boolean(flags[id]);
+  }
+
+  /** The variant flags, e.g. `{ iceskate: false, risky: true, … }`. */
+  variantFlags() {
+    return Object.fromEntries(VARIANT_IDS.map((id) => [id, this[id]]));
   }
 
   reset(position = null) {
@@ -51,7 +63,9 @@ export class ChessEngine {
 
   getStartingPosition() {
     // Board is 8x8 array, [rank][file], rank 0 = rank 8 (black's back rank)
-    // Each cell is null or { type, color }
+    // Each cell is null or { type, color }. Pieces are never changed in place:
+    // copies of the board (startingBoard, wouldBeInCheck) share the piece
+    // objects, so to change one, put a new object on its square.
     const board = Array.from({ length: 8 }, () => Array(8).fill(null));
 
     const backRank = ["rook", "knight", "bishop", "queen", "king", "bishop", "knight", "rook"];
@@ -266,34 +280,7 @@ export class ChessEngine {
 
   getIceskateEndpointSet(rank, file, color, pieceType) {
     const endpoints = new Set();
-    let directions;
-    if (pieceType === "bishop") {
-      directions = [
-        [-1, -1],
-        [-1, 1],
-        [1, -1],
-        [1, 1],
-      ];
-    } else if (pieceType === "rook") {
-      directions = [
-        [-1, 0],
-        [1, 0],
-        [0, -1],
-        [0, 1],
-      ];
-    } else {
-      directions = [
-        [-1, -1],
-        [-1, 1],
-        [1, -1],
-        [1, 1],
-        [-1, 0],
-        [1, 0],
-        [0, -1],
-        [0, 1],
-      ];
-    }
-    for (const [dr, df] of directions) {
+    for (const [dr, df] of DIRECTIONS[pieceType]) {
       let endRank = null,
         endFile = null;
       for (let dist = 1; dist <= 7; dist++) {
@@ -315,6 +302,26 @@ export class ChessEngine {
       if (endRank !== null) endpoints.add(`${endRank},${endFile}`);
     }
     return endpoints;
+  }
+
+  /**
+   * What a `color` piece moving onto a square holding `target` would do there:
+   * "move" (it's empty), "capture", "friendly" (a capture of its own side's
+   * piece, in Angry Chess), or null when it can't go there.
+   * Every piece's moves ask this, so a variant's capture rule goes here once.
+   */
+  landing(color, target) {
+    if (!target) return "move";
+    if (target.color === color) return this.angry && target.type !== "king" ? "friendly" : null;
+    if (target.type === "king" && !this.risky) return null; // Only Risky Chess captures kings
+    return "capture";
+  }
+
+  /** A move onto a square, or null if `landing` doesn't allow it. */
+  landingMove(color, rank, file) {
+    const kind = this.landing(color, this.board[rank][file]);
+    if (!kind) return null;
+    return kind === "friendly" ? { rank, file, friendlyCapture: true } : { rank, file };
   }
 
   getPseudoLegalMoves(rank, file, piece) {
@@ -375,10 +382,10 @@ export class ChessEngine {
       const captureFile = file + df;
       if (captureFile < 0 || captureFile > 7) continue;
 
-      const target = this.board[oneAhead][captureFile];
-      const isEnemyCapture = target && target.color !== color;
-      const isFriendlyCapture = this.angry && target && target.color === color && target.type !== "king";
-      if (isEnemyCapture || isFriendlyCapture) {
+      // A pawn only goes diagonally to capture
+      const kind = this.landing(color, this.board[oneAhead][captureFile]);
+      const isFriendlyCapture = kind === "friendly";
+      if (kind === "capture" || isFriendlyCapture) {
         if (oneAhead === promotionRank) {
           for (const promo of promotionOptions) {
             moves.push({
@@ -419,13 +426,8 @@ export class ChessEngine {
       const r = rank + dr;
       const f = file + df;
       if (r < 0 || r > 7 || f < 0 || f > 7) continue;
-      const target = this.board[r][f];
-      if (target && target.type === "king" && !this.risky) continue; // Never capture king (unless risky)
-      if (!target || target.color !== color) {
-        moves.push({ rank: r, file: f });
-      } else if (this.angry && target.color === color && target.type !== "king") {
-        moves.push({ rank: r, file: f, friendlyCapture: true });
-      }
+      const move = this.landingMove(color, r, f);
+      if (move) moves.push(move);
     }
 
     return moves;
@@ -433,58 +435,18 @@ export class ChessEngine {
 
   getSlidingMoves(rank, file, color, pieceType) {
     const moves = [];
-    let directions;
 
-    if (pieceType === "bishop") {
-      directions = [
-        [-1, -1],
-        [-1, 1],
-        [1, -1],
-        [1, 1],
-      ];
-    } else if (pieceType === "rook") {
-      directions = [
-        [-1, 0],
-        [1, 0],
-        [0, -1],
-        [0, 1],
-      ];
-    } else {
-      // queen
-      directions = [
-        [-1, -1],
-        [-1, 1],
-        [1, -1],
-        [1, 1],
-        [-1, 0],
-        [1, 0],
-        [0, -1],
-        [0, 1],
-      ];
-    }
-
-    const maxDist = this.maxDistance[pieceType] || 7;
-
-    for (const [dr, df] of directions) {
+    for (const [dr, df] of DIRECTIONS[pieceType]) {
       // Generate all squares along the path. The ice skate "endpoint only"
       // constraint is enforced in getLegalMoves (with a check-blocking exception).
-      for (let dist = 1; dist <= maxDist; dist++) {
+      for (let dist = 1; dist <= 7; dist++) {
         const r = rank + dr * dist;
         const f = file + df * dist;
         if (r < 0 || r > 7 || f < 0 || f > 7) break;
 
-        const target = this.board[r][f];
-        if (target && target.type === "king" && !this.risky) break; // Never capture king (unless risky)
-        if (!target) {
-          moves.push({ rank: r, file: f });
-        } else {
-          if (target.color !== color) {
-            moves.push({ rank: r, file: f });
-          } else if (this.angry && target.color === color && target.type !== "king") {
-            moves.push({ rank: r, file: f, friendlyCapture: true });
-          }
-          break; // blocked
-        }
+        const move = this.landingMove(color, r, f);
+        if (move) moves.push(move);
+        if (this.board[r][f]) break; // blocked
       }
     }
 
@@ -508,12 +470,8 @@ export class ChessEngine {
       const r = rank + dr;
       const f = file + df;
       if (r < 0 || r > 7 || f < 0 || f > 7) continue;
-      const target = this.board[r][f];
-      if (!target || target.color !== color) {
-        moves.push({ rank: r, file: f });
-      } else if (this.angry && target.color === color && target.type !== "king") {
-        moves.push({ rank: r, file: f, friendlyCapture: true });
-      }
+      const move = this.landingMove(color, r, f);
+      if (move) moves.push(move);
     }
 
     // Castling
@@ -628,35 +586,20 @@ export class ChessEngine {
         return (absDr === 2 && absDf === 1) || (absDr === 1 && absDf === 2);
       case "king":
         return absDr <= 1 && absDf <= 1 && absDr + absDf > 0;
-      case "bishop": {
+      case "bishop":
         if (absDr !== absDf || absDr === 0) return false;
-        const maxDist = this.maxDistance.bishop || 7;
-        if (absDr > maxDist) return false;
         return this.isSlidingPathClear(fromRank, fromFile, targetRank, targetFile);
-      }
-      case "rook": {
+      case "rook":
         if (dr !== 0 && df !== 0) return false;
-        const maxDist = this.maxDistance.rook || 7;
-        if (Math.max(absDr, absDf) > maxDist) return false;
         return this.isSlidingPathClear(fromRank, fromFile, targetRank, targetFile);
-      }
-      case "queen": {
+      case "queen":
         if (dr !== 0 && df !== 0 && absDr !== absDf) return false;
-        const maxDist = this.maxDistance.queen || 7;
-        if (Math.max(absDr, absDf) > maxDist) return false;
         return this.isSlidingPathClear(fromRank, fromFile, targetRank, targetFile);
-      }
       case "amazon": {
         // Amazon attacks as both queen and knight
         // Queen part
         if ((dr === 0 || df === 0 || absDr === absDf) && (dr !== 0 || df !== 0)) {
-          const maxDist = this.maxDistance.queen || 7;
-          if (
-            Math.max(absDr, absDf) <= maxDist &&
-            this.isSlidingPathClear(fromRank, fromFile, targetRank, targetFile)
-          ) {
-            return true;
-          }
+          if (this.isSlidingPathClear(fromRank, fromFile, targetRank, targetFile)) return true;
         }
         // Knight part
         if ((absDr === 2 && absDf === 1) || (absDr === 1 && absDf === 2)) {
@@ -1086,12 +1029,7 @@ export class ChessEngine {
       gameOver: this.gameOver,
       result: this.result,
       resultReason: this.resultReason,
-      maxDistance: this.maxDistance,
-      iceskate: this.iceskate,
-      angry: this.angry,
-      dark: this.dark,
-      superchess: this.superchess,
-      risky: this.risky,
+      ...this.variantFlags(),
       positionHistory: this.positionHistory,
       startingBoard: this.startingBoard,
       initialKingFile: this.initialKingFile ?? null,
@@ -1132,14 +1070,7 @@ export class ChessEngine {
     this.gameOver = state.gameOver || false;
     this.result = state.result || null;
     this.resultReason = state.resultReason || null;
-    if (state.maxDistance) {
-      this.maxDistance = state.maxDistance;
-    }
-    this.iceskate = state.iceskate || false;
-    this.angry = state.angry || false;
-    this.dark = state.dark || false;
-    this.superchess = state.superchess || false;
-    this.risky = state.risky || false;
+    this.setVariantFlags(state);
     this.positionHistory = state.positionHistory
       ? typeof state.positionHistory === "object"
         ? { ...state.positionHistory }
