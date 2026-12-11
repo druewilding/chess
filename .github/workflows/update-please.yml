@@ -1,0 +1,37 @@
+name: Update please
+
+# Updates the dev tools (Playwright, Vitest, the ESLint config, serve) once a
+# month, or when run by hand. The Cloud Functions' packages in functions/ are
+# still left to Dependabot, as this only updates the top-level packages.
+#
+# The steps are shared: https://github.com/druewilding/workflows
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        type: choice
+        description: Target versions to upgrade to
+        required: true
+        options:
+          - latest
+          - minor
+          - patch
+      package-filter:
+        type: string
+        description: Which packages to upgrade
+        default: "*"
+  schedule:
+    - cron: "0 0 15 * *"
+
+permissions:
+  contents: read
+
+jobs:
+  update-please:
+    uses: druewilding/workflows/.github/workflows/update-please.yml@v1
+    with:
+      target: ${{ inputs.target }}
+      package-filter: ${{ inputs.package-filter }}
+    secrets:
+      UPDATE_PLEASE_TOKEN: ${{ secrets.UPDATE_PLEASE_TOKEN }}
