@@ -134,6 +134,73 @@ export class ChessUI {
     return this.engine.getPiece(rank, file);
   }
 
+  /**
+   * Guilty Chess: the chip under each guilty piece. A chip is an element of its
+   * own that stays put between renders, so it can fade: in when a piece becomes
+   * guilty, out when it's absolved, and to half while a bishop absolves it. A
+   * guilty piece's chip goes with it when it moves. When a guilty piece is
+   * captured, its chip goes with it at once, and the capturer's fades in.
+   */
+  updateGuiltTokens() {
+    if (!this.guiltTokens) this.guiltTokens = new Map(); // "rank,file" → { el, color, type }
+    const squareFor = (rank, file) => this.squares[this.flipped ? 7 - rank : rank][this.flipped ? 7 - file : file];
+
+    // Where the chips should be now
+    const wanted = new Map();
+    if (this.engine.guilty) {
+      for (let rank = 0; rank < 8; rank++) {
+        for (let file = 0; file < 8; file++) {
+          const piece = this.getVisualPiece(rank, file);
+          if (piece?.guilty) wanted.set(`${rank},${file}`, { rank, file, piece });
+        }
+      }
+    }
+
+    // Chips that no longer belong where they are: absolved pieces fade out;
+    // the others are leaving with their piece, or with a captured one
+    const leaving = [];
+    for (const [key, token] of this.guiltTokens) {
+      const want = wanted.get(key);
+      if (want && want.piece.color === token.color && want.piece.type === token.type) continue;
+      this.guiltTokens.delete(key);
+      const [rank, file] = key.split(",").map(Number);
+      const now = this.getVisualPiece(rank, file);
+      if (!want && now?.color === token.color && now.type === token.type) {
+        token.el.classList.remove("guilt-token--shown");
+        token.el.addEventListener("transitionend", () => token.el.remove(), { once: true });
+        setTimeout(() => token.el.remove(), 2000); // (no transitionend with reduced motion)
+      } else {
+        leaving.push(token);
+      }
+    }
+
+    for (const [key, { rank, file, piece }] of wanted) {
+      let token = this.guiltTokens.get(key);
+      if (!token) {
+        // A guilty piece that moved here brings its chip (a pawn may have promoted)
+        const i = leaving.findIndex((t) => t.color === piece.color && (t.type === piece.type || t.type === "pawn"));
+        if (i !== -1) {
+          token = leaving.splice(i, 1)[0];
+        } else {
+          const el = document.createElement("span");
+          el.className = "guilt-token";
+          token = { el };
+          squareFor(rank, file).prepend(el);
+          el.getBoundingClientRect(); // start from transparent, so it fades in
+          el.classList.add("guilt-token--shown");
+        }
+        token.color = piece.color;
+        token.type = piece.type;
+        this.guiltTokens.set(key, token);
+      }
+      const square = squareFor(rank, file);
+      if (token.el.parentElement !== square) square.prepend(token.el);
+      token.el.classList.toggle("guilt-token--repenting", Boolean(piece.repenting));
+    }
+
+    for (const token of leaving) token.el.remove();
+  }
+
   render() {
     // Dark Chess: pre-compute which squares are illuminated (torch mechanic)
     const isDark = this.dark && !this.darkRevealed;
@@ -207,9 +274,7 @@ export class ChessUI {
           "preview-checkmate",
           "preview-stalemate",
           "dark-shrouded",
-          "dark-illuminated",
-          "guilty",
-          "repenting"
+          "dark-illuminated"
         );
 
         // Dark Chess: determine if this piece is hidden in darkness
@@ -226,9 +291,6 @@ export class ChessUI {
           pieceEl.alt = `${piece.color} ${piece.type}`;
           pieceEl.draggable = false;
           square.appendChild(pieceEl);
-          // Guilty Chess: a red token under a guilty piece, faded while a bishop absolves it
-          if (this.engine.guilty && piece.guilty) square.classList.add("guilty");
-          if (this.engine.guilty && piece.repenting) square.classList.add("repenting");
         }
 
         // Dark Chess: apply darkness / illumination classes
@@ -320,6 +382,8 @@ export class ChessUI {
         }
       }
     }
+
+    this.updateGuiltTokens();
   }
 
   handleSquareClick(rank, file) {

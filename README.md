@@ -38,7 +38,7 @@ The same as standard chess, until you get to promotion, at which point you can c
 
 ### Guilty Chess
 
-A piece that makes a capture becomes guilty, marked with a red token, and won't capture again (so it can't give check either). Bishops absolve guilty pieces of either colour: moving a bishop next to them absolves them at once, and a guilty piece that stays next to a bishop until the end of its side's next turn is absolved then. A bishop that captures cleans its own conscience after its side's next turn. Inspired by [Bardelo Bardalini's Remorse Chess](https://www.instagram.com/reels/DfyHL-VRv8s/), with rules worked out with Luna.
+A piece that makes a capture becomes guilty, marked with a red-and-white chip, and won't capture again (so it can't give check either). Bishops absolve guilty pieces of either colour: moving a bishop next to them absolves them at once, and a guilty piece that stays next to a bishop until the end of its side's next turn is absolved then. A bishop that captures cleans its own conscience after its side's next turn. Inspired by [Bardelo Bardalini's Remorse Chess](https://www.instagram.com/reels/DfyHL-VRv8s/), with rules worked out with Luna.
 
 ![Guilty Chess](assets/images/guilty-chess.webp)
 

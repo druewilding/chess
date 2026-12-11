@@ -113,7 +113,7 @@ const SHOTS = [
   {
     file: "guilty-chess.webp",
     variant: "guilty",
-    // The pawn that took on d5 is guilty (the red token), so it can't take on c6
+    // The pawn that took on d5 is guilty (the red-and-white chip), so it can't take on c6
     moves: ["e2e4", "d7d5", "e4d5", "c7c6"],
     select: "d5",
   },

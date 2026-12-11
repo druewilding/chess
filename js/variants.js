@@ -79,10 +79,10 @@ export const VARIANTS = [
     inspiredBy: { name: "Bardelo Bardalini", url: "https://www.instagram.com/reels/DfyHL-VRv8s/" },
     colour: ["#a3326b", "#ee86b8"],
     rules: `Like regular chess, except a piece that makes a capture becomes <strong>guilty</strong>, marked with a
-      red token. A guilty piece won't capture anything, so it can't give check either, but it still moves as usual.
+      red-and-white chip. A guilty piece won't capture anything, so it can't give check either, but it still moves as usual.
       <strong>Bishops absolve</strong> guilty pieces of either colour: moving a bishop next to them absolves them at
       once, and a guilty piece that stays next to a bishop until the end of its side's next turn is absolved then (its
-      token fades while it waits). A bishop that captures cleans its own conscience the same way, after its side's
+      chip fades while it waits). A bishop that captures cleans its own conscience the same way, after its side's
       next turn. Checkmate the opposing king to win.`,
     screenshot: "assets/images/guilty-chess.webp",
     icon: "assets/images/icons/guilty.webp",
