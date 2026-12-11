@@ -51,8 +51,17 @@ function sortPieces(arr) {
   return [...arr].sort((a, b) => order.indexOf(a) - order.indexOf(b));
 }
 
-/** Material advantage from white's side (positive = white ahead), after `pending` if given. */
+/**
+ * Material advantage from white's side (positive = white ahead), after `pending` if given.
+ * Kings count as 12, as in the capture pens, so outside Risky Chess both need to be on the board.
+ */
 function materialAdvantage(engine, pending = null) {
+  for (const color of ["white", "black"]) {
+    const hasKing = engine.board.some((row) => row.some((p) => p?.type === "king" && p.color === color));
+    if (!hasKing && !engine.risky) {
+      throw new Error(`No ${color} king: material counts kings as 12, so give the position both kings`);
+    }
+  }
   const { white, black } = engine.materialScores(pending);
   return white - black;
 }

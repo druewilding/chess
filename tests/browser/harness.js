@@ -87,6 +87,21 @@ async function readCapturesWithPreview(page) {
   });
 }
 
+/**
+ * How many moves a page's game has at its live position, even while it's
+ * reviewing an earlier one ("Move 3 / 12"). Runs in the page.
+ */
+function liveMoveCount() {
+  const reviewing = document.getElementById("game-status").textContent.match(/^Move \d+ \/ (\d+)/);
+  return reviewing ? Number(reviewing[1]) : engine.moveHistory.length;
+}
+
+/** Delete a test game. The database rules let anyone write a game, so this needs no sign-in. */
+async function deleteGame(databaseURL, gameCode) {
+  const response = await fetch(`${databaseURL}/games/${gameCode}.json`, { method: "DELETE" });
+  if (!response.ok) throw new Error(`Couldn't delete test game ${gameCode}: ${response.status}`);
+}
+
 // ── TwoPlayerGame ────────────────────────────────────────────────────
 
 export class TwoPlayerGame {
@@ -94,9 +109,10 @@ export class TwoPlayerGame {
    * @param {import("@playwright/test").Page} whitePage
    * @param {import("@playwright/test").Page} blackPage
    */
-  constructor(whitePage, blackPage, gameCode) {
+  constructor(whitePage, blackPage, gameCode, databaseURL) {
     this.pages = { white: whitePage, black: blackPage };
     this.gameCode = gameCode;
+    this.databaseURL = databaseURL;
     this._moveCount = 0; // total half-moves played
   }
 
@@ -110,58 +126,72 @@ export class TwoPlayerGame {
    */
   static async create(browser, variant, creatorColor = "white") {
     // ── Player 1: create the game ─────────────────────────────────
-    const ctx1 = await browser.newContext();
-    const p1 = await ctx1.newPage();
-    await p1.goto(`${BASE}/index.html`);
+    const contexts = [];
+    let gameCode = null;
+    let databaseURL = null;
+    try {
+      const ctx1 = await browser.newContext();
+      contexts.push(ctx1);
+      const p1 = await ctx1.newPage();
+      await p1.goto(`${BASE}/index.html`);
+      // Read now, while the page is sure to be working, for deleting the game later
+      ({ databaseURL } = await p1.evaluate(() => import("./js/firebase-config.js").then((module) => module.default)));
 
-    // Fill in the new game form: variant, Chess960, opponent and colour
-    const is960 = variant.endsWith("-960");
-    const variantId = is960 ? variant.slice(0, -4) : variant;
-    const variantOption = p1.locator(`#variant-${variantId}`);
-    if ((await variantOption.count()) === 0) throw new Error(`Unknown variant: "${variant}"`);
+      // Fill in the new game form: variant, Chess960, opponent and colour
+      const is960 = variant.endsWith("-960");
+      const variantId = is960 ? variant.slice(0, -4) : variant;
+      const variantOption = p1.locator(`#variant-${variantId}`);
+      if ((await variantOption.count()) === 0) throw new Error(`Unknown variant: "${variant}"`);
 
-    await variantOption.check({ force: true });
-    // The switch's input is visually hidden, so a forced click lands beside it.
-    // Clicking it in the page toggles it and fires "change" like a real click.
-    await p1.locator("#chess960").evaluate((input, on) => {
-      if (input.checked !== on) input.click();
-    }, is960);
-    await p1.locator("#opponent-friend").check({ force: true });
-    await p1.locator(`#color-${creatorColor}`).check({ force: true });
-    await p1.click("#btn-start");
+      await variantOption.check({ force: true });
+      // The switch's input is visually hidden, so a forced click lands beside it.
+      // Clicking it in the page toggles it and fires "change" like a real click.
+      await p1.locator("#chess960").evaluate((input, on) => {
+        if (input.checked !== on) input.click();
+      }, is960);
+      await p1.locator("#opponent-friend").check({ force: true });
+      await p1.locator(`#color-${creatorColor}`).check({ force: true });
+      await p1.click("#btn-start");
 
-    // Wait for navigation to game.html (serve may strip the .html extension)
-    await p1.waitForURL(/game(\.html)?#/);
+      // Wait for navigation to game.html (serve may strip the .html extension)
+      await p1.waitForURL(/game(\.html)?#/);
 
-    // Wait for the waiting overlay to appear (has the game code)
-    await p1.waitForSelector("#game-code-display");
-    const gameCode = await p1.textContent("#game-code-display");
+      // Wait for the waiting overlay to appear (has the game code)
+      await p1.waitForSelector("#game-code-display");
+      gameCode = await p1.textContent("#game-code-display");
 
-    // ── Player 2: join the game ───────────────────────────────────
-    const ctx2 = await browser.newContext();
-    const p2 = await ctx2.newPage();
-    await p2.goto(`${BASE}/game.html#${gameCode}`);
+      // ── Player 2: join the game ───────────────────────────────────
+      const ctx2 = await browser.newContext();
+      contexts.push(ctx2);
+      const p2 = await ctx2.newPage();
+      await p2.goto(`${BASE}/game.html#${gameCode}`);
 
-    // Wait for both pages to be active (waiting overlay hidden on p1)
-    await p1.waitForFunction(() => document.getElementById("waiting-overlay").hidden, { timeout: 15_000 });
+      // Wait for both pages to be active (waiting overlay hidden on p1)
+      await p1.waitForFunction(() => document.getElementById("waiting-overlay").hidden, { timeout: 15_000 });
 
-    // Wait for p2 to have the board rendered
-    await p2.waitForSelector("#chess-board .square", { timeout: 10_000 });
+      // Wait for p2 to have the board rendered
+      await p2.waitForSelector("#chess-board .square", { timeout: 10_000 });
 
-    // Wait for white page to be interactive (it's white's turn first)
-    const whitePage = creatorColor === "white" ? p1 : p2;
-    const blackPage = creatorColor === "white" ? p2 : p1;
+      // Wait for white page to be interactive (it's white's turn first)
+      const whitePage = creatorColor === "white" ? p1 : p2;
+      const blackPage = creatorColor === "white" ? p2 : p1;
 
-    // Give Firebase a moment to fully sync both sides
-    await whitePage.waitForFunction(
-      () => {
-        const status = document.getElementById("game-status");
-        return status && status.textContent.includes("Your turn");
-      },
-      { timeout: 10_000 }
-    );
+      // Give Firebase a moment to fully sync both sides
+      await whitePage.waitForFunction(
+        () => {
+          const status = document.getElementById("game-status");
+          return status && status.textContent.includes("Your turn");
+        },
+        { timeout: 10_000 }
+      );
 
-    return new TwoPlayerGame(whitePage, blackPage, gameCode);
+      return new TwoPlayerGame(whitePage, blackPage, gameCode, databaseURL);
+    } catch (error) {
+      // The test never gets a game to close, so tidy up here
+      await Promise.allSettled(contexts.map((context) => context.close()));
+      if (gameCode && databaseURL) await deleteGame(databaseURL, gameCode).catch(() => {});
+      throw error;
+    }
   }
 
   /** Get the page for the side whose turn it is. */
@@ -459,29 +489,31 @@ export class TwoPlayerGame {
     return this;
   }
 
-  /** Step a player's review on by one move. */
+  /** Step a player's review on by one move. Call goToMove first. */
   async reviewNext(color) {
     const page = this.pages[color];
     const status = await page.textContent("#game-status");
-    const current = Number(status.match(/^Move (\d+) \//)?.[1] ?? this._moveCount);
+    const reviewing = status.match(/^Move (\d+) \//);
+    if (!reviewing) throw new Error(`${color} isn't reviewing the game (call goToMove first): "${status}"`);
     await page.click("#btn-review-next");
-    await this._waitForReview(page, current + 1);
+    await this._waitForReview(page, Number(reviewing[1]) + 1);
     return this;
   }
 
   /**
    * Wait until a page shows the position after move `index` (the live one once
-   * it's reached), with no move still sliding across the board.
+   * it's reached, or when `index` is null), with no move sliding across the board.
    */
   async _waitForReview(page, index) {
     await page.waitForFunction(
-      ({ index, live }) => {
+      (index) => {
         if (document.querySelector("body > img.piece")) return false; // a move is animating
-        const status = document.getElementById("game-status").textContent;
-        const reviewing = status.match(/^Move (\d+) \//);
-        return index >= live ? !reviewing : reviewing?.[1] === String(index);
+        const reviewing = document.getElementById("game-status").textContent.match(/^Move (\d+) \//);
+        // Out of review, the page's engine is at the live position
+        if (!reviewing) return index === null || index >= engine.moveHistory.length;
+        return reviewing[1] === String(index);
       },
-      { index, live: this._moveCount },
+      index,
       { timeout: 5_000 }
     );
   }
@@ -493,7 +525,7 @@ export class TwoPlayerGame {
   async goToLive(color) {
     const page = this.pages[color];
     await page.click("#btn-review-end", { force: true });
-    await this._waitForReview(page, this._moveCount);
+    await this._waitForReview(page, null);
     return this;
   }
 
@@ -558,10 +590,12 @@ export class TwoPlayerGame {
       { timeout: 15_000 }
     );
 
-    // Wait until every move has arrived and none is still animating
+    // Wait until it has every move the other player's page has, and none is still animating
+    const other = this.pages[color === "white" ? "black" : "white"];
+    const moves = await other.evaluate(liveMoveCount);
     await page.waitForFunction(
       (moves) => engine.moveHistory.length === moves && !document.querySelector("body > img.piece"),
-      this._moveCount,
+      moves,
       { timeout: 15_000 }
     );
   }
@@ -634,14 +668,7 @@ export class TwoPlayerGame {
 
   /** Close both players' browsers, then delete the game from the database. */
   async close() {
-    const { databaseURL } = await this.pages.white.evaluate(() =>
-      import("./js/firebase-config.js").then((module) => module.default)
-    );
-    for (const page of Object.values(this.pages)) {
-      await page.context().close();
-    }
-    // The database rules let anyone write a game, so it can be deleted without signing in
-    const response = await fetch(`${databaseURL}/games/${this.gameCode}.json`, { method: "DELETE" });
-    if (!response.ok) throw new Error(`Couldn't delete test game ${this.gameCode}: ${response.status}`);
+    await Promise.allSettled(Object.values(this.pages).map((page) => page.context().close()));
+    await deleteGame(this.databaseURL, this.gameCode);
   }
 }

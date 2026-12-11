@@ -126,7 +126,7 @@ A GitHub Actions workflow (`.github/workflows/test.yml`) runs `npm test` automat
 `tests/harness.js` is a chainable way to play and check games against the engine:
 
 - **`chess(variant, { chess960 })`** starts a game for a variant id from `js/variants.js`, or `"standard"`.
-- **`chessFromPosition(fen, { variant, turn, castling, enPassant })`** starts from a board (ranks separated by `/`, `.` for an empty square).
+- **`chessFromPosition(fen, { variant, turn, castling, enPassant })`** starts from a board (ranks separated by `/`, `.` for an empty square). Give it both kings: material counts a king as 12, so the material checks refuse a position without one (except in Risky Chess).
 - `.play("e4", "e5", …)` plays moves in algebraic notation (read by `tests/parse-notation.js`). `.preview()`, `.commitPreview()` and `.cancelPreview()` act like the confirm-move bar, and `.goToMove(n)` and `.goToLive()` like history review.
 - `.assert…()` checks the board, turn, captures, material, previews, notation, legal moves and endings. Material comes from `engine.materialScores()`, which the capture pens use too.
 
