@@ -43,7 +43,7 @@ To test offline, cache the site, then stop the server (`lsof -ti :<port> -sTCP:L
 - release-please makes releases from conventional commits; the changelog is generated, so don't edit `CHANGELOG.md`.
 - Deploy please puts a release on GitHub Pages when it's created. Merging to main deploys nothing until a release.
 - Update please updates the dev tools monthly; Dependabot only does `functions/` and the GitHub Actions. All three workflows are shared, from `druewilding/workflows`.
-- The push notification Cloud Function (`functions/`) is deployed by hand: `firebase deploy --only functions`. It titles notifications with `game.variantName`, which `createGame()` saves, so a new variant doesn't need a deploy.
+- The push notification Cloud Function (`functions/`) is deployed by hand: `firebase deploy --only functions`. It has its own `package.json`, so run `npm ci` in `functions/` first (the deploy reads the packages from there). It runs on Node.js 24 (`engines` in `functions/package.json`), which Google supports until October 2028. If `npm ci` fails on a peer dependency, Dependabot has probably updated `firebase-admin` past what `firebase-functions` supports: update `firebase-functions` too. If the CLI says the credentials are invalid, `firebase login --reauth`. It titles notifications with `game.variantName`, which `createGame()` saves, so a new variant doesn't need a deploy.
 
 ## Adding a variant
 
