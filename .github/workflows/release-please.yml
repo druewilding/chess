@@ -1,0 +1,22 @@
+name: Release please
+
+# Run by hand when you're ready (Actions → Release please → Run workflow): it
+# opens a pull request with the next version and changelog. Merging that pull
+# request runs it again, which makes the release, which deploys itself.
+#
+# The steps are shared: https://github.com/druewilding/workflows
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    uses: druewilding/workflows/.github/workflows/release-please.yml@v1
+    secrets:
+      RELEASE_PLEASE_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
