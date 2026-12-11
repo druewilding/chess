@@ -223,6 +223,18 @@ describe("Guilty Chess", () => {
       .assertCheck(true);
   });
 
+  it("gives check a turn after a bishop captures, once its conscience is clean", () => {
+    chessFromPosition(position({ c1: "B", f4: "n", h6: "k", a7: "p", a1: "K" }), { variant: "guilty" })
+      .play("Bxf4") // the bishop now lines up on the king, but it's guilty
+      .assertCheck(false)
+      .assertLegalMovesInclude("h6", "g5") // the king can even step into its line
+      .play("a6")
+      .assertCheck(false)
+      .play("Ka2") // any move: at the end of white's turn the bishop absolves itself
+      .assertInnocent("f4")
+      .assertCheck(true);
+  });
+
   it("gives triple check: a rook check, a discovered queen check, and a bishop absolving itself", () => {
     // The black bishop captured last turn, so it's absolved at the end of black's next one
     const game = chessFromPosition(position({ a5: "b~", h4: "q", g3: "r", f1: "K", h8: "k" }), {
