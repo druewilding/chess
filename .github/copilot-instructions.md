@@ -9,6 +9,7 @@ A vanilla JS progressive web app implementing chess variants with real-time mult
 - **Dark Chess** — Standard chess rules, but the board is shrouded in darkness. Own pieces are always visible; enemy pieces are hidden. Selecting (tapping) a friendly piece "shines a torch", illuminating its legal move squares and revealing any enemy pieces there. The `dark` flag on the engine is purely informational (no rule changes); all hiding is handled by `ChessUI` via the `dark`, `playerColor`, and `darkRevealed` properties.
 - **Superchess** — Standard chess rules, but pawns can promote to an Amazon (queen+knight combo piece). The Amazon moves as either a queen or a knight, making it a powerful addition to the game. The Amazon's movement and notation are handled by treating it as a separate piece type in `chess-engine.js` and `chess-ui.js`.
 - **Risky Chess** — No check, checkmate, or stalemate. Kings can be captured like any other piece. The game ends immediately when a king is captured; the winner is determined by total material points (king = 12, queen = 9, rook = 5, bishop/knight = 3, pawn = 1, amazon = 13). Tied points = draw (controlled by `RISKY_TIE_IS_DRAW` constant in `makeMove`). Pieces can move into or remain in "check" freely; pins do not exist. Castling is permitted even when the king passes through or lands on attacked squares. 50-move rule and threefold repetition still apply. Orange UI theme (`#e67e22`).
+- **Guilty Chess** — A piece that captures (en passant and capturing promotions included) becomes guilty: `piece.guilty` on the board. A guilty piece can't capture (`landing()`) and doesn't attack (`doesPieceAttack()`), so it can't give check and the king can stand next to it. Bishops absolve guilty pieces of either colour: a bishop moving next to them absolves them at once, and a guilty piece next to a bishop at the end of its side's turn gets `piece.repenting`, and is absolved if it's still next to one at the end of its side's next turn. A bishop counts as next to itself, so a bishop that captures is absolved after its side's next turn. A pawn promoting to a bishop counts as a bishop arriving, so it absolves its neighbours. A piece that's no longer next to any bishop (it moved off, or moved away or was captured) stops repenting at once. With no bishop on the board and no pawn to promote to one, guilt can never be lifted, so `hasInsufficientMaterial()` leaves guilty pieces out. All of this is `updateGuilt()`, which `makeMove()` and `wouldBeInCheck()` both run (absolving an enemy piece can expose your king). Guilt is part of the position hash, and promotion keeps it. The UI draws a poker-chip token under a guilty piece (`updateGuiltTokens()` in `chess-ui.js`): each chip is its own element that stays between renders, so it fades in when a piece becomes guilty (to full first, then dimming if it's already being absolved, as a capturing bishop is), fades out when it's absolved, dims while `isBeingAbsolved()` (repenting, and still next to a bishop: it'll be absolved at the end of its side's next turn if it stays), and moves with its piece (only with the move just made, `ui.lastMove`; a piece absolved as it arrives takes its chip along, then it fades). A captured guilty piece's chip goes at once, and the capturer's fades in. While a move waits for confirmation, chips only follow the preview (the mover's moves, a captured piece's hides), so cancelling puts them back as they were. Inspired by Bardelo Bardalini's Remorse Chess (the `inspiredBy` badge).
 - **Chess960 (Fischer Random)** — Randomised back-rank setup. All variants above have a 960 mode.
 
 ## Architecture
@@ -21,7 +22,7 @@ A vanilla JS progressive web app implementing chess variants with real-time mult
 | `js/chess-ui.js`        | Board rendering — piece display, selection, move confirmation, animation, captured pieces display  |
 | `js/game-manager.js`    | Firebase — game creation/joining, real-time state sync, draw offers, FCM tokens                    |
 | `js/firebase-config.js` | Firebase project config                                                                            |
-| `sw.js`                 | Service worker — offline caching, push notifications                                               |
+| `sw.js`                 | Service worker — offline caching (network first) and push notifications                            |
 
 ## Critical gotchas
 
@@ -105,6 +106,8 @@ Bot games are launched via hash `game.html#bot:variant:color`. The bot scores ev
 | Develops knight/bishop off back rank | +1/+2                              |
 | King move (non-castling)             | −3                                 |
 | King capture (Risky Chess)           | +20                                |
+| Absolves its own piece (Guilty)      | +3 each                            |
+| Absolves an enemy piece (Guilty)     | −3 each                            |
 
 After scoring, the bot **randomly ignores the scores 30% of the time** and picks any non-negative move at random instead. The other 70% it plays the highest-scoring move, breaking ties randomly. This makes it imperfect but unpredictable. In the random pool, moves with negative scores (e.g. pointless friendly captures) are excluded unless all moves are negative.
 
@@ -140,6 +143,7 @@ A GitHub Actions workflow (`.github/workflows/test.yml`) runs `npm test` automat
 | `tests/iceskate.test.js`   | Forced maximum slide, check-blocking exception, knight behaviour, captures at max distance, capture accounting, pending-move preview                                                                   |
 | `tests/superchess.test.js` | Amazon promotion, promotion capture accounting, amazon queen/knight movement, amazon checkmate, history navigation, other promotion options                                                            |
 | `tests/variants.test.js`   | The variant list and keys, and checks every variant gets: an opening, saving and loading, Chess960                                                                                                     |
+| `tests/guilty.test.js`     | Becoming guilty, what a guilty piece can't do, absolving by bishops (moving next to them, staying next to them, its own conscience), guilt in the position hash                                        |
 | `tests/risky.test.js`      | No-check rules, king capture, point-based scoring, castling through check, pinned pieces move freely, en passant, promotion, 50-move rule, threefold repetition, notation, serialisation, move preview |
 
 ### Adding tests

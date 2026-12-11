@@ -310,7 +310,9 @@
 
         const rules = document.getElementById("rules");
         applyVariantColour(rules, variant);
-        document.getElementById("rules-title").replaceChildren(variant.name, creditBadge(variant) ?? "");
+        document
+          .getElementById("rules-title")
+          .replaceChildren(variant.name, creditBadge(variant, { link: true }) ?? "");
         document.getElementById("rules-text").innerHTML = `<p>${variant.rules}</p>`;
 
         const screenshot = document.getElementById("rules-screenshot");

@@ -36,6 +36,12 @@ The same as standard chess, until you get to promotion, at which point you can c
 
 ![Superchess](assets/images/superchess.webp)
 
+### Guilty Chess
+
+A piece that makes a capture becomes guilty, marked with a red-and-white chip, and won't capture again (so it can't give check either). Bishops absolve guilty pieces of either colour: moving a bishop next to them absolves them at once, and a guilty piece that stays next to a bishop until the end of its side's next turn is absolved then. A bishop that captures cleans its own conscience after its side's next turn. Inspired by [Bardelo Bardalini's Remorse Chess](https://www.instagram.com/reels/DfyHL-VRv8s/), with rules worked out with Luna.
+
+![Guilty Chess](assets/images/guilty-chess.webp)
+
 ### Chess960
 
 All variants have a **Chess960** (Fischer Random) mode, where the back rank pieces are shuffled into one of 960 possible starting positions.
@@ -47,7 +53,7 @@ All variants have a **Chess960** (Fischer Random) mode, where the back rank piec
 - Real-time multiplayer via Firebase Realtime Database
 - Bot opponent with adjustable difficulty
 - Push notifications for your opponent's move
-- Offline support via service worker
+- Works offline: the home page and bot games, once you've visited the site (playing a friend needs a connection)
 - Snapshot replay — step through any move in the game history
 - Your games — the home page lists your games in progress, with whose move it is
 - Bot games are saved in the browser, so you can carry on where you left off
@@ -98,6 +104,7 @@ npm run test:watch  # watch mode
 | `tests/iceskate.test.js`   | Forced maximum slide, check-blocking exception, captures                          |
 | `tests/superchess.test.js` | Amazon promotion, amazon movement (queen + knight), checkmate                     |
 | `tests/risky.test.js`      | No check/pin rules, king capture, point scoring, castling through check, notation |
+| `tests/guilty.test.js`     | Becoming guilty, what a guilty piece can't do, absolving by bishops               |
 | `tests/variants.test.js`   | The variant list, and checks every variant gets (opening, saving, Chess960)       |
 
 Replay tests in `tests/replays/` drive the engine through full recorded games and verify capture accounting at every move.

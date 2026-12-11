@@ -20,6 +20,8 @@
     --board-selected: #ffff44;
     --board-legal: rgba(0, 0, 0, 0.15);
     --board-capture: rgba(220, 50, 50, 0.5);
+    --guilt-red: #c81e1e;
+    --guilt-white: #fff8f0;
     --board-castle: rgba(30, 144, 255, 0.85);
     --board-last-move: rgba(244, 244, 117, 0.8);
     --board-check: rgba(255, 0, 0, 0.6);
@@ -323,6 +325,16 @@
     margin-left: var(--klods-space-2);
     font-weight: 600;
     vertical-align: middle;
+  }
+
+  /* "inspired by …" in the rules links to the idea */
+  a.credit-badge {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  a.credit-badge:hover {
+    text-decoration: underline;
   }
 
   .variant-option__name .credit-badge {
@@ -663,6 +675,44 @@
     border: 3px solid var(--board-capture);
     border-radius: 50%;
     pointer-events: none;
+  }
+
+  /* Guilty Chess: a chip under a guilty piece, like a poker chip or a
+     draught, that fades in and out (half faded while a bishop absolves it) */
+  .guilt-token {
+    position: absolute;
+    width: 84%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background:
+      radial-gradient(
+        circle closest-side,
+        var(--guilt-red) 0 60%,
+        var(--guilt-white) 60% 66%,
+        var(--guilt-red) 66% 74%,
+        transparent 74%
+      ),
+      repeating-conic-gradient(var(--guilt-white) 0 14deg, var(--guilt-red) 14deg 45deg);
+    box-shadow:
+      0 1px 3px rgba(0, 0, 0, 0.45),
+      inset 0 0 0 1px rgba(0, 0, 0, 0.2);
+    opacity: 0;
+    transition: opacity 1.5s ease;
+    pointer-events: none;
+  }
+
+  .guilt-token--shown {
+    opacity: 1;
+  }
+
+  .guilt-token--shown.guilt-token--repenting {
+    opacity: 0.4;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .guilt-token {
+      transition: none;
+    }
   }
 
   /* Legal castling ring */

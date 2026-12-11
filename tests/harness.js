@@ -38,11 +38,15 @@ function sq(name) {
   return { rank, file };
 }
 
-/** Compact piece description: "wp" = white pawn, "bQ" = black queen, etc. */
+/**
+ * Compact piece description: "wp" = white pawn, "bQ" = black queen, etc. A guilty
+ * piece (Guilty Chess) ends in "!", or "~" while a bishop is absolving it: "wN!".
+ */
 function describePiece(piece) {
   if (!piece) return null;
   const symbols = { pawn: "p", knight: "N", bishop: "B", rook: "R", queen: "Q", king: "K", amazon: "A" };
-  return (piece.color === "white" ? "w" : "b") + (symbols[piece.type] || "?");
+  const guilt = piece.guilty ? (piece.repenting ? "~" : "!") : "";
+  return (piece.color === "white" ? "w" : "b") + (symbols[piece.type] || "?") + guilt;
 }
 
 /** Sort a piece list for deterministic comparison. */
@@ -276,6 +280,29 @@ class ChessTestGame {
   }
 
   // ── Assertions — game state ────────────────────────────────────────
+
+  /** Assert that the pieces on these squares are guilty (Guilty Chess). */
+  assertGuilty(...sqNames) {
+    const eng = this._currentEngine();
+    for (const name of sqNames) {
+      const { rank, file } = sq(name);
+      const piece = eng.board[rank][file];
+      if (!piece?.guilty) throw new Error(`Expected a guilty piece on ${name}, got ${describePiece(piece)}`);
+    }
+    return this;
+  }
+
+  /** Assert that the pieces on these squares aren't guilty (Guilty Chess). */
+  assertInnocent(...sqNames) {
+    const eng = this._currentEngine();
+    for (const name of sqNames) {
+      const { rank, file } = sq(name);
+      const piece = eng.board[rank][file];
+      if (!piece) throw new Error(`Expected a piece on ${name}, but it's empty`);
+      if (piece.guilty) throw new Error(`Expected an innocent piece on ${name}, got ${describePiece(piece)}`);
+    }
+    return this;
+  }
 
   assertTurn(color) {
     const eng = this._currentEngine();
@@ -539,7 +566,8 @@ export function chess(variant = "standard", options = {}) {
 /**
  * Create a test game from a custom board position.
  *
- * @param {string} fen  - FEN-like board: 'rnbqkbnr/pppppppp/.../RNBQKBNR'
+ * @param {string} fen  - FEN-like board: 'rnbqkbnr/pppppppp/.../RNBQKBNR'. In Guilty Chess, '!' after a
+ *                       piece makes it guilty, and '~' guilty with a bishop absolving it: 'N!'
  * @param {object} opts - { turn, variant, castling, enPassant }
  * @returns {ChessTestGame}
  */
@@ -577,6 +605,14 @@ export function chessFromPosition(fen, opts = {}) {
       }
       if (/[1-8]/.test(ch)) {
         f += parseInt(ch);
+        continue;
+      }
+      // Guilty Chess: "!" after a piece makes it guilty, "~" guilty with a bishop absolving it
+      if (ch === "!" || ch === "~") {
+        const piece = board[r][f - 1];
+        if (!piece) throw new Error(`'${ch}' must follow a piece`);
+        piece.guilty = true;
+        if (ch === "~") piece.repenting = true;
         continue;
       }
       const piece = fenSymbols[ch];

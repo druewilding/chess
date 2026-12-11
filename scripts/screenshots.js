@@ -39,11 +39,16 @@ const ICON_STYLE = `
 
 const BACK_RANK = ["rook", "knight", "bishop", "queen", "king", "bishop", "knight", "rook"];
 
-/** A board from a list of pieces: { e4: "white pawn", ... }. Empty squares are left out. */
+/**
+ * A board from a list of pieces: { e4: "white pawn", ... }. Empty squares are left
+ * out. "guilty white knight" is a guilty piece, for Guilty Chess.
+ */
 function board(pieces) {
   return Object.entries(pieces).map(([square, piece]) => {
-    const [color, type] = piece.split(" ");
-    return { square, color, type };
+    const words = piece.split(" ");
+    const guilty = words[0] === "guilty";
+    const [color, type] = guilty ? words.slice(1) : words;
+    return { square, color, type, guilty };
   });
 }
 
@@ -106,6 +111,13 @@ const SHOTS = [
     select: "b5",
   },
   {
+    file: "guilty-chess.webp",
+    variant: "guilty",
+    // The pawn that took on d5 is guilty (the red-and-white chip), so it can't take on c6
+    moves: ["e2e4", "d7d5", "e4d5", "c7c6"],
+    select: "d5",
+  },
+  {
     file: "chess-960.webp",
     variant: "iceskate-960",
     // A shuffled back rank
@@ -146,6 +158,14 @@ const SHOTS = [
     crop: "a3:c1",
   },
   {
+    file: "icons/guilty.webp",
+    variant: "guilty",
+    // The guilty pawn can't take either of the black pawns
+    pieces: { b2: "guilty white pawn", a3: "black pawn", c3: "black pawn", e1: "white king", e8: "black king" },
+    select: "b2",
+    crop: "a3:c1",
+  },
+  {
     file: "icons/superchess.webp",
     variant: "superchess",
     // An Amazon can go anywhere around it
@@ -169,7 +189,9 @@ async function setUpPosition(page, shot) {
       const engine = window.engine;
       if (pieces) {
         const position = Array.from({ length: 8 }, () => Array(8).fill(null));
-        for (const { rank, file, color, type } of pieces) position[rank][file] = { color, type };
+        for (const { rank, file, color, type, guilty } of pieces) {
+          position[rank][file] = guilty ? { color, type, guilty } : { color, type };
+        }
         engine.reset(position);
       }
       let lastMove = null;

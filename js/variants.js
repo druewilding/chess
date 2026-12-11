@@ -71,6 +71,22 @@ export const VARIANTS = [
     screenshot: "assets/images/superchess.webp",
     icon: "assets/images/icons/superchess.webp",
   },
+  {
+    id: "guilty",
+    name: "Guilty Chess",
+    tagline: "A piece that captures can't capture again until a bishop absolves it",
+    // Whose idea it builds on, shown as an "inspired by" badge, linked in the rules
+    inspiredBy: { name: "Bardelo Bardalini", url: "https://www.instagram.com/reels/DfyHL-VRv8s/" },
+    colour: ["#a3326b", "#ee86b8"],
+    rules: `Like regular chess, except a piece that makes a capture becomes <strong>guilty</strong>, marked with a
+      red-and-white chip. A guilty piece won't capture anything, so it can't give check either, but it still moves as usual.
+      <strong>Bishops absolve</strong> guilty pieces of either colour: moving a bishop next to them absolves them at
+      once, and a guilty piece that stays next to a bishop until the end of its side's next turn is absolved then (its
+      chip dims while it waits). A bishop that captures cleans its own conscience the same way, after its side's
+      next turn. Checkmate the opposing king to win.`,
+    screenshot: "assets/images/guilty-chess.webp",
+    icon: "assets/images/icons/guilty.webp",
+  },
 ];
 
 export const CHESS960_RULES = `Also known as <strong>Fischer Random Chess</strong>. The back rank pieces are shuffled
@@ -124,12 +140,23 @@ export function applyVariantColour(element, variant) {
   element.style.setProperty("--variant", `light-dark(${light}, ${dark})`);
 }
 
-/** A "by Luna" badge for a variant someone made up, or null. */
-export function creditBadge(variant) {
-  if (!variant.by) return null;
-  const badge = document.createElement("span");
+/**
+ * A "by Luna" badge for a variant someone made up, an "inspired by" badge for
+ * one built on someone's idea, or null. With `link`, an "inspired by" badge
+ * links to the idea (not in the list of variants, where it's inside a label).
+ */
+export function creditBadge(variant, { link = false } = {}) {
+  const credit = variant.by ? `by ${variant.by}` : variant.inspiredBy ? `inspired by ${variant.inspiredBy.name}` : null;
+  if (!credit) return null;
+  const linked = link && variant.inspiredBy;
+  const badge = document.createElement(linked ? "a" : "span");
   badge.className = "klods-badge credit-badge";
-  badge.textContent = `by ${variant.by}`;
+  badge.textContent = credit;
+  if (linked) {
+    badge.href = variant.inspiredBy.url;
+    badge.target = "_blank";
+    badge.rel = "noopener";
+  }
   return badge;
 }
 
