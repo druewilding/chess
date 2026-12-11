@@ -159,7 +159,7 @@ Push notifications are handled by a single Cloud Function in `functions/index.js
 
 The function:
 
-1. Reads the full game state to find whose turn it is (`game.state.turn`)
+1. Reads the full game state to find whose turn it is (`game.state.turn`), and titles the notification with `game.variantName`, which `createGame()` saves (games made before that fall back to a list in the function)
 2. Looks up that player's FCM token from `game.players[color].fcmToken`
 3. Sends a **data-only** FCM message (no `notification` payload) so the service worker's `push` handler controls display — this ensures the notification includes a click URL back to the game
 4. Silently swallows errors for expired/invalid tokens so a stale token doesn't crash the function

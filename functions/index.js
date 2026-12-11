@@ -25,27 +25,7 @@ exports.notifyPlayerTurn = onValueWritten(
 
     if (!game?.state) return;
 
-    const variant = game.variant ?? "iceskate";
-    const isIceskate = variant.startsWith("iceskate");
-    const isAngry = variant.startsWith("angry");
-    const isRisky = variant.startsWith("risky");
-    const isDark = variant.startsWith("dark");
-    const isSuperchess = variant.startsWith("superchess");
-    const is960 = variant.endsWith("960") || variant.endsWith("-960");
-    let notifTitle;
-    if (isIceskate) {
-      notifTitle = is960 ? "Ice Skate Chess960" : "Ice Skate Chess";
-    } else if (isAngry) {
-      notifTitle = is960 ? "Angry Chess960" : "Angry Chess";
-    } else if (isRisky) {
-      notifTitle = is960 ? "Risky Chess960" : "Risky Chess";
-    } else if (isDark) {
-      notifTitle = is960 ? "Dark Chess960" : "Dark Chess";
-    } else if (isSuperchess) {
-      notifTitle = is960 ? "Superchess960" : "Superchess";
-    } else {
-      notifTitle = is960 ? "Chess960" : "Chess";
-    }
+    const notifTitle = game.variantName ?? oldVariantName(game.variant ?? "iceskate");
 
     if (game.state.gameOver) {
       // Game is over — notify both players with a win/loss/draw message.
@@ -115,3 +95,17 @@ exports.notifyPlayerTurn = onValueWritten(
     }
   }
 );
+
+// The display name for games made before they saved their own (variantName).
+function oldVariantName(variant) {
+  const is960 = variant.endsWith("960");
+  const names = {
+    iceskate: "Ice Skate Chess",
+    angry: "Angry Chess",
+    risky: "Risky Chess",
+    dark: "Dark Chess",
+    superchess: "Superchess",
+  };
+  const name = Object.entries(names).find(([id]) => variant.startsWith(id))?.[1] ?? "Chess";
+  return is960 ? `${name}960` : name;
+}
