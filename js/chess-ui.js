@@ -189,6 +189,9 @@ export class ChessUI {
           squareFor(rank, file).prepend(el);
           el.getBoundingClientRect(); // start from transparent, so it fades in
           el.classList.add("guilt-token--shown");
+          // A new chip shows at full before it can dim: a bishop that captures is
+          // seen to be guilty, then to start absolving itself
+          token.dimFrom = Date.now() + parseFloat(getComputedStyle(el).transitionDuration) * 1000;
         }
         token.color = piece.color;
         token.type = piece.type;
@@ -197,8 +200,16 @@ export class ChessUI {
       const square = squareFor(rank, file);
       if (token.el.parentElement !== square) square.prepend(token.el);
       // Dimmed only while it really will be absolved (not if the bishop has gone since)
-      const beingAbsolved = this.engine.getPiece(rank, file) === piece && this.engine.isBeingAbsolved(rank, file);
-      token.el.classList.toggle("guilt-token--repenting", beingAbsolved);
+      token.dim = this.engine.getPiece(rank, file) === piece && this.engine.isBeingAbsolved(rank, file);
+      const wait = (token.dimFrom ?? 0) - Date.now();
+      if (wait <= 0) {
+        token.el.classList.toggle("guilt-token--repenting", token.dim);
+      } else if (!token.dimTimer) {
+        token.dimTimer = setTimeout(() => {
+          token.dimTimer = null;
+          token.el.classList.toggle("guilt-token--repenting", token.dim);
+        }, wait);
+      }
     }
 
     for (const token of leaving) token.el.remove();
