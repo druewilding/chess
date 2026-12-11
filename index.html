@@ -209,8 +209,10 @@
 
       // ---- Variant list ----
 
+      // In alphabetical order (Ice Skate Chess, the first in VARIANTS, is still
+      // the one chosen to start with)
       const optionsEl = document.getElementById("variant-options");
-      for (const variant of VARIANTS) {
+      for (const variant of VARIANTS.toSorted((a, b) => a.name.localeCompare(b.name, "en"))) {
         const label = document.createElement("label");
         label.className = "variant-option";
         label.dataset.variant = variant.id;
@@ -264,7 +266,7 @@
         const input = document.getElementById(id);
         if (input) input.checked = true;
       };
-      // A saved variant that no longer exists leaves the first one chosen
+      // A saved variant that no longer exists leaves Ice Skate Chess chosen
       checkIfExists(`variant-${VARIANTS[0].id}`);
       checkIfExists(`variant-${initial ? initial.variant.id : saved.variant}`);
       checkIfExists(`opponent-${saved.opponent}`);
