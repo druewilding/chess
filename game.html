@@ -434,7 +434,7 @@
 
         // One span, so the badge stays beside the title in the summary's row
         const rulesTitle = document.createElement("span");
-        rulesTitle.append(`How ${label} works`, creditBadge(variant) ?? "");
+        rulesTitle.append(`How ${label} works`, creditBadge(variant, { link: true }) ?? "");
         document.getElementById("rules-title").replaceChildren(rulesTitle);
         document.getElementById("rules-text").innerHTML = `<p>${variant.rules}</p>`;
         const rules960 = document.getElementById("rules-960");
@@ -569,6 +569,11 @@
 
               // Risky Chess: big bonus for capturing the opponent's king
               if (preview.kingCapture) score += 20;
+
+              // Guilty Chess: absolving its own pieces is good, absolving the opponent's bad
+              for (const { rank: r, file: f } of preview.absolved) {
+                score += engine.getPiece(r, f)?.color === botColor ? 3 : -3;
+              }
 
               // --- Opening / positional heuristics ---
 

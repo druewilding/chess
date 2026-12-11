@@ -20,6 +20,7 @@
     --board-selected: #ffff44;
     --board-legal: rgba(0, 0, 0, 0.15);
     --board-capture: rgba(220, 50, 50, 0.5);
+    --board-guilty: rgba(205, 25, 25, 0.8);
     --board-castle: rgba(30, 144, 255, 0.85);
     --board-last-move: rgba(244, 244, 117, 0.8);
     --board-check: rgba(255, 0, 0, 0.6);
@@ -323,6 +324,16 @@
     margin-left: var(--klods-space-2);
     font-weight: 600;
     vertical-align: middle;
+  }
+
+  /* "inspired by …" in the rules links to the idea */
+  a.credit-badge {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  a.credit-badge:hover {
+    text-decoration: underline;
   }
 
   .variant-option__name .credit-badge {
@@ -663,6 +674,21 @@
     border: 3px solid var(--board-capture);
     border-radius: 50%;
     pointer-events: none;
+  }
+
+  /* Guilty Chess: the token under a guilty piece, faded while a bishop absolves it */
+  .square.guilty::before {
+    content: "";
+    position: absolute;
+    width: 72%;
+    height: 72%;
+    border-radius: 50%;
+    background: var(--board-guilty);
+    pointer-events: none;
+  }
+
+  .square.guilty.repenting::before {
+    opacity: 0.4;
   }
 
   /* Legal castling ring */

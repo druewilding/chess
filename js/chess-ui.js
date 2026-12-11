@@ -207,7 +207,9 @@ export class ChessUI {
           "preview-checkmate",
           "preview-stalemate",
           "dark-shrouded",
-          "dark-illuminated"
+          "dark-illuminated",
+          "guilty",
+          "repenting"
         );
 
         // Dark Chess: determine if this piece is hidden in darkness
@@ -224,6 +226,9 @@ export class ChessUI {
           pieceEl.alt = `${piece.color} ${piece.type}`;
           pieceEl.draggable = false;
           square.appendChild(pieceEl);
+          // Guilty Chess: a red token under a guilty piece, faded while a bishop absolves it
+          if (this.engine.guilty && piece.guilty) square.classList.add("guilty");
+          if (this.engine.guilty && piece.repenting) square.classList.add("repenting");
         }
 
         // Dark Chess: apply darkness / illumination classes

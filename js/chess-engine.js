@@ -10,6 +10,9 @@ import { VARIANTS } from "./variants.js";
 // - superchess: pawns may promote to an Amazon, a queen and knight in one (getPawnMoves)
 // - risky: no check, kings can be captured, and the game ends with most points
 //   winning (landing, getLegalMoves, getKingMoves, canCastle, makeMove)
+// - guilty: a piece that captures becomes guilty (`piece.guilty`), and can't
+//   capture or give check until a bishop absolves it (landing, doesPieceAttack,
+//   updateGuilt)
 const VARIANT_IDS = VARIANTS.map((variant) => variant.id);
 
 const DIAGONALS = [
@@ -163,6 +166,7 @@ export class ChessEngine {
         if (p) {
           const sym = p.type === "knight" ? "n" : p.type[0];
           hash += p.color === "white" ? sym.toUpperCase() : sym;
+          if (p.guilty) hash += p.repenting ? "~" : "!";
         } else {
           hash += "_";
         }
@@ -333,21 +337,23 @@ export class ChessEngine {
   }
 
   /**
-   * What a `color` piece moving onto a square holding `target` would do there:
+   * What `mover` (a piece) moving onto a square holding `target` would do there:
    * "move" (it's empty), "capture", "friendly" (a capture of its own side's
    * piece, in Angry Chess), or null when it can't go there.
    * Every piece's moves ask this, so a variant's capture rule goes here once.
    */
-  landing(color, target) {
+  landing(mover, target) {
     if (!target) return "move";
+    if (this.guilty && mover.guilty) return null; // Guilty Chess: a guilty piece won't capture
+    const { color } = mover;
     if (target.color === color) return this.angry && target.type !== "king" ? "friendly" : null;
     if (target.type === "king" && !this.risky) return null; // Only Risky Chess captures kings
     return "capture";
   }
 
   /** A move onto a square, or null if `landing` doesn't allow it. */
-  landingMove(color, rank, file) {
-    const kind = this.landing(color, this.board[rank][file]);
+  landingMove(mover, rank, file) {
+    const kind = this.landing(mover, this.board[rank][file]);
     if (!kind) return null;
     return kind === "friendly" ? { rank, file, friendlyCapture: true } : { rank, file };
   }
@@ -357,19 +363,16 @@ export class ChessEngine {
       case "pawn":
         return this.getPawnMoves(rank, file, piece.color);
       case "knight":
-        return this.getKnightMoves(rank, file, piece.color);
+        return this.getKnightMoves(rank, file);
       case "bishop":
-        return this.getSlidingMoves(rank, file, piece.color, "bishop");
+        return this.getSlidingMoves(rank, file, "bishop");
       case "rook":
-        return this.getSlidingMoves(rank, file, piece.color, "rook");
+        return this.getSlidingMoves(rank, file, "rook");
       case "queen":
-        return this.getSlidingMoves(rank, file, piece.color, "queen");
+        return this.getSlidingMoves(rank, file, "queen");
       case "amazon":
         // Amazon = queen + knight moves
-        return [
-          ...this.getSlidingMoves(rank, file, piece.color, "queen"),
-          ...this.getKnightMoves(rank, file, piece.color),
-        ];
+        return [...this.getSlidingMoves(rank, file, "queen"), ...this.getKnightMoves(rank, file)];
       case "king":
         return this.getKingMoves(rank, file, piece.color);
       default:
@@ -411,7 +414,7 @@ export class ChessEngine {
       if (captureFile < 0 || captureFile > 7) continue;
 
       // A pawn only goes diagonally to capture
-      const kind = this.landing(color, this.board[oneAhead][captureFile]);
+      const kind = this.landing(this.board[rank][file], this.board[oneAhead][captureFile]);
       const isFriendlyCapture = kind === "friendly";
       if (kind === "capture" || isFriendlyCapture) {
         if (oneAhead === promotionRank) {
@@ -428,8 +431,13 @@ export class ChessEngine {
         }
       }
 
-      // En passant
-      if (this.enPassantTarget && this.enPassantTarget.rank === oneAhead && this.enPassantTarget.file === captureFile) {
+      // En passant (not for a guilty pawn in Guilty Chess)
+      if (
+        !(this.guilty && this.board[rank][file].guilty) &&
+        this.enPassantTarget &&
+        this.enPassantTarget.rank === oneAhead &&
+        this.enPassantTarget.file === captureFile
+      ) {
         moves.push({ rank: oneAhead, file: captureFile, enPassant: true });
       }
     }
@@ -437,7 +445,7 @@ export class ChessEngine {
     return moves;
   }
 
-  getKnightMoves(rank, file, color) {
+  getKnightMoves(rank, file) {
     const moves = [];
     const offsets = [
       [-2, -1],
@@ -454,14 +462,14 @@ export class ChessEngine {
       const r = rank + dr;
       const f = file + df;
       if (r < 0 || r > 7 || f < 0 || f > 7) continue;
-      const move = this.landingMove(color, r, f);
+      const move = this.landingMove(this.board[rank][file], r, f);
       if (move) moves.push(move);
     }
 
     return moves;
   }
 
-  getSlidingMoves(rank, file, color, pieceType) {
+  getSlidingMoves(rank, file, pieceType) {
     const moves = [];
 
     for (const [dr, df] of DIRECTIONS[pieceType]) {
@@ -472,7 +480,7 @@ export class ChessEngine {
         const f = file + df * dist;
         if (r < 0 || r > 7 || f < 0 || f > 7) break;
 
-        const move = this.landingMove(color, r, f);
+        const move = this.landingMove(this.board[rank][file], r, f);
         if (move) moves.push(move);
         if (this.board[r][f]) break; // blocked
       }
@@ -498,7 +506,7 @@ export class ChessEngine {
       const r = rank + dr;
       const f = file + df;
       if (r < 0 || r > 7 || f < 0 || f > 7) continue;
-      const move = this.landingMove(color, r, f);
+      const move = this.landingMove(this.board[rank][file], r, f);
       if (move) moves.push(move);
     }
 
@@ -600,6 +608,7 @@ export class ChessEngine {
   }
 
   doesPieceAttack(fromRank, fromFile, piece, targetRank, targetFile) {
+    if (this.guilty && piece.guilty) return false; // Guilty Chess: it won't capture, so it doesn't threaten
     const dr = targetRank - fromRank;
     const df = targetFile - fromFile;
     const absDr = Math.abs(dr);
@@ -638,6 +647,67 @@ export class ChessEngine {
       default:
         return false;
     }
+  }
+
+  /**
+   * Guilty Chess: update everyone's guilt after a `color` piece has moved to
+   * (toRank, toFile), capturing or not. In order:
+   *
+   * 1. Each of the mover's guilty pieces that's next to a bishop (of either
+   *    colour) now, and was at the end of its side's last turn too
+   *    (`repenting`), is absolved. A bishop counts as next to itself, so a
+   *    bishop that captures is absolved at the end of its side's next turn.
+   * 2. A piece that captured becomes guilty.
+   * 3. A bishop that moved absolves every guilty piece next to it, of either colour.
+   *
+   * Pieces are replaced, never changed in place. Returns the squares absolved in step 3.
+   */
+  updateGuilt(color, toRank, toFile, captured) {
+    const absolve = (r, f) => {
+      const { guilty: _guilty, repenting: _repenting, ...innocent } = this.board[r][f];
+      this.board[r][f] = innocent;
+    };
+
+    for (let r = 0; r < 8; r++) {
+      for (let f = 0; f < 8; f++) {
+        const p = this.board[r][f];
+        if (!p?.guilty || p.color !== color) continue;
+        const touching = this.isNextToBishop(r, f);
+        if (p.repenting && touching) {
+          absolve(r, f);
+        } else if (touching) {
+          this.board[r][f] = { ...p, repenting: true };
+        } else if (p.repenting) {
+          const { repenting: _repenting, ...stillGuilty } = p;
+          this.board[r][f] = stillGuilty;
+        }
+      }
+    }
+
+    const mover = this.board[toRank][toFile];
+    if (captured) {
+      this.board[toRank][toFile] = { ...mover, guilty: true };
+      if (this.isNextToBishop(toRank, toFile)) this.board[toRank][toFile].repenting = true;
+    }
+
+    const absolved = [];
+    if (mover.type === "bishop") {
+      for (const [dr, df] of DIRECTIONS.queen) {
+        const r = toRank + dr;
+        const f = toFile + df;
+        if (this.getPiece(r, f)?.guilty) {
+          absolve(r, f);
+          absolved.push({ rank: r, file: f });
+        }
+      }
+    }
+    return absolved;
+  }
+
+  /** Whether the piece on a square is a bishop or has one, of either colour, next to it. */
+  isNextToBishop(rank, file) {
+    if (this.board[rank][file]?.type === "bishop") return true;
+    return DIRECTIONS.queen.some(([dr, df]) => this.getPiece(rank + dr, file + df)?.type === "bishop");
   }
 
   isSlidingPathClear(fromRank, fromFile, toRank, toFile) {
@@ -681,6 +751,14 @@ export class ChessEngine {
       this.board[baseRank][rookFromFile] = null;
       this.board[baseRank][toFile] = piece; // re-place king (handles rookFromFile === toFile)
       this.board[baseRank][rookToFile] = rookPiece;
+    }
+
+    // A promotion, and in Guilty Chess, who's guilty afterwards: a bishop
+    // moving here could absolve an enemy piece that would then attack the king
+    if (move.promotion) this.board[toRank][toFile] = { ...piece, type: move.promotion };
+    if (this.guilty) {
+      const captured = move.enPassant || (savedBoard[toRank][toFile] !== null && !move.castling);
+      this.updateGuilt(color, toRank, toFile, captured);
     }
 
     // Find king position
@@ -772,6 +850,7 @@ export class ChessEngine {
         stalemate: false,
         draw: false,
         kingCapture: false,
+        absolved: [],
         capturedPieces: null,
       };
 
@@ -789,6 +868,7 @@ export class ChessEngine {
         stalemate: false,
         draw: false,
         kingCapture: false,
+        absolved: [],
         capturedPieces: null,
       };
     }
@@ -800,6 +880,7 @@ export class ChessEngine {
       stalemate: !!moveData.stalemate,
       draw: !!moveData.draw,
       kingCapture: !!moveData.kingCapture,
+      absolved: moveData.absolved ?? [], // Guilty Chess: the squares a bishop absolved
       capturedPieces,
     };
   }
@@ -899,7 +980,8 @@ export class ChessEngine {
       }
 
       // Now place the promoted piece on the board.
-      this.board[toRank][toFile] = { type: promoType, color: piece.color };
+      // (The same piece, so it keeps any guilt: Guilty Chess)
+      this.board[toRank][toFile] = { ...piece, type: promoType };
     }
 
     // Castling - move the rook
@@ -909,6 +991,12 @@ export class ChessEngine {
       this.board[baseRank][castleRookFromFile] = null;
       this.board[baseRank][toFile] = piece; // re-place king (handles 960 rookFromFile === toFile overlap)
       this.board[baseRank][rookToFile] = castleRookPiece;
+    }
+
+    // Guilty Chess: the capturer becomes guilty, and bishops absolve
+    if (this.guilty) {
+      const absolved = this.updateGuilt(piece.color, toRank, toFile, Boolean(moveData.captured));
+      if (absolved.length) moveData.absolved = absolved;
     }
 
     // Update en passant target
