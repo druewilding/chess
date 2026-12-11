@@ -23,58 +23,14 @@
 
 import { expect } from "@playwright/test";
 
+import { parseSan } from "../parse-notation.js";
+
 const BASE = "http://localhost:3847";
-const FILES = "abcdefgh";
-const RANKS = "87654321"; // rank index 0 = "8", 7 = "1"
 
 const PIECE_ORDER = ["pawn", "knight", "bishop", "rook", "queen", "amazon"];
 
 function sortPieces(arr) {
   return [...arr].sort((a, b) => PIECE_ORDER.indexOf(a) - PIECE_ORDER.indexOf(b));
-}
-
-// ── Move‑notation parser (minimal, mirrors tests/parse-notation.js) ─
-
-function parseNotation(san) {
-  let s = san.replace(/[+#*$@!?]+$/, "").trim();
-
-  // Castling
-  if (s === "O-O" || s === "0-0") return { castle: "king" };
-  if (s === "O-O-O" || s === "0-0-0") return { castle: "queen" };
-
-  // Promotion
-  let promotion = null;
-  const promoMatch = s.match(/=([QRBNKA])$/i);
-  if (promoMatch) {
-    const map = { K: "knight", Q: "queen", R: "rook", B: "bishop", N: "knight", A: "amazon" };
-    promotion = map[promoMatch[1].toUpperCase()];
-    s = s.replace(/=[QRBNKA]$/i, "");
-  }
-
-  // Piece type
-  const symbols = { K: "king", Q: "queen", R: "rook", B: "bishop", N: "knight", A: "amazon" };
-  let pieceType = "pawn";
-  if (/^[KQRBNKA]/.test(s)) {
-    pieceType = symbols[s[0]];
-    s = s.slice(1);
-  }
-
-  s = s.replace(/x/g, "");
-  if (s.length < 2) throw new Error(`Cannot parse: "${san}"`);
-
-  const toFile = FILES.indexOf(s[s.length - 2]);
-  const toRank = RANKS.indexOf(s[s.length - 1]);
-  if (toFile < 0 || toRank < 0) throw new Error(`Bad target in "${san}"`);
-
-  const disambig = s.slice(0, -2);
-  let disambigFile = null;
-  let disambigRank = null;
-  for (const ch of disambig) {
-    if (FILES.includes(ch)) disambigFile = FILES.indexOf(ch);
-    else if (RANKS.includes(ch)) disambigRank = RANKS.indexOf(ch);
-  }
-
-  return { pieceType, toRank, toFile, disambigFile, disambigRank, promotion };
 }
 
 // ── Read captures from the DOM ───────────────────────────────────────
@@ -138,8 +94,9 @@ export class TwoPlayerGame {
    * @param {import("@playwright/test").Page} whitePage
    * @param {import("@playwright/test").Page} blackPage
    */
-  constructor(whitePage, blackPage) {
+  constructor(whitePage, blackPage, gameCode) {
     this.pages = { white: whitePage, black: blackPage };
+    this.gameCode = gameCode;
     this._moveCount = 0; // total half-moves played
   }
 
@@ -204,7 +161,7 @@ export class TwoPlayerGame {
       { timeout: 10_000 }
     );
 
-    return new TwoPlayerGame(whitePage, blackPage);
+    return new TwoPlayerGame(whitePage, blackPage, gameCode);
   }
 
   /** Get the page for the side whose turn it is. */
@@ -245,7 +202,7 @@ export class TwoPlayerGame {
    */
   async preview(notation) {
     const page = this.activePage;
-    const parsed = parseNotation(notation);
+    const parsed = parseSan(notation);
 
     if (parsed.castle) {
       await this._playCastling(page, parsed.castle);
@@ -305,7 +262,7 @@ export class TwoPlayerGame {
 
   async _playOne(notation) {
     const page = this.activePage;
-    const parsed = parseNotation(notation);
+    const parsed = parseSan(notation);
 
     if (parsed.castle) {
       await this._playCastling(page, parsed.castle);
@@ -494,15 +451,39 @@ export class TwoPlayerGame {
 
     // First go to start (force: true because the button may be disabled when already at position 0)
     await page.click("#btn-review-start", { force: true });
-    await page.waitForTimeout(300);
+    await this._waitForReview(page, 0);
 
     // Then step forward to the desired position
-    for (let i = 0; i < moveIndex; i++) {
-      await page.click("#btn-review-next");
-      await page.waitForTimeout(200);
-    }
+    for (let i = 0; i < moveIndex; i++) await this.reviewNext(color);
 
     return this;
+  }
+
+  /** Step a player's review on by one move. */
+  async reviewNext(color) {
+    const page = this.pages[color];
+    const status = await page.textContent("#game-status");
+    const current = Number(status.match(/^Move (\d+) \//)?.[1] ?? this._moveCount);
+    await page.click("#btn-review-next");
+    await this._waitForReview(page, current + 1);
+    return this;
+  }
+
+  /**
+   * Wait until a page shows the position after move `index` (the live one once
+   * it's reached), with no move still sliding across the board.
+   */
+  async _waitForReview(page, index) {
+    await page.waitForFunction(
+      ({ index, live }) => {
+        if (document.querySelector("body > img.piece")) return false; // a move is animating
+        const status = document.getElementById("game-status").textContent;
+        const reviewing = status.match(/^Move (\d+) \//);
+        return index >= live ? !reviewing : reviewing?.[1] === String(index);
+      },
+      { index, live: this._moveCount },
+      { timeout: 5_000 }
+    );
   }
 
   /**
@@ -512,7 +493,7 @@ export class TwoPlayerGame {
   async goToLive(color) {
     const page = this.pages[color];
     await page.click("#btn-review-end", { force: true });
-    await page.waitForTimeout(300);
+    await this._waitForReview(page, this._moveCount);
     return this;
   }
 
@@ -577,8 +558,12 @@ export class TwoPlayerGame {
       { timeout: 15_000 }
     );
 
-    // Small additional settle time for capture pen rendering
-    await page.waitForTimeout(500);
+    // Wait until every move has arrived and none is still animating
+    await page.waitForFunction(
+      (moves) => engine.moveHistory.length === moves && !document.querySelector("body > img.piece"),
+      this._moveCount,
+      { timeout: 15_000 }
+    );
   }
 
   // ── Game actions ───────────────────────────────────────────────────
@@ -647,9 +632,16 @@ export class TwoPlayerGame {
 
   // ── Cleanup ────────────────────────────────────────────────────────
 
+  /** Close both players' browsers, then delete the game from the database. */
   async close() {
+    const { databaseURL } = await this.pages.white.evaluate(() =>
+      import("./js/firebase-config.js").then((module) => module.default)
+    );
     for (const page of Object.values(this.pages)) {
       await page.context().close();
     }
+    // The database rules let anyone write a game, so it can be deleted without signing in
+    const response = await fetch(`${databaseURL}/games/${this.gameCode}.json`, { method: "DELETE" });
+    if (!response.ok) throw new Error(`Couldn't delete test game ${this.gameCode}: ${response.status}`);
   }
 }

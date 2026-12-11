@@ -10,6 +10,7 @@ import {
   variantName,
   VARIANTS,
 } from "../js/variants.js";
+import { chess } from "./harness.js";
 
 describe("variants", () => {
   it("names each variant after an engine flag", () => {
@@ -48,14 +49,10 @@ describe("variants", () => {
     expect(variantName("superchess-960")).toBe("Superchess960");
   });
 
-  it("turns on exactly one engine flag", () => {
-    expect(engineFlags("angry")).toEqual({
-      iceskate: false,
-      angry: true,
-      risky: false,
-      dark: false,
-      superchess: false,
-    });
+  it("turns on exactly one engine flag, one for each variant", () => {
+    const flags = engineFlags("angry");
+    expect(Object.keys(flags).toSorted()).toEqual(VARIANTS.map((v) => v.id).toSorted());
+    expect(Object.entries(flags).filter(([, on]) => on)).toEqual([["angry", true]]);
   });
 
   it("sets up an engine for a variant, replacing the previous one", () => {
@@ -69,6 +66,30 @@ describe("variants", () => {
     const engine = new ChessEngine();
     setUpEngine(engine, "risky-960");
     expect(engine.risky).toBe(true);
+    const backRank = [0, 1, 2, 3, 4, 5, 6, 7].map((file) => engine.getPiece(7, file).type);
+    expect(backRank.toSorted()).toEqual(["bishop", "bishop", "king", "knight", "knight", "queen", "rook", "rook"]);
+  });
+});
+
+// Every variant gets these, so a new one is covered as soon as it's in VARIANTS.
+describe.each(VARIANTS)("$name", ({ id }) => {
+  it("plays an opening", () => {
+    chess(id).play("e4", "e5", "Nf3", "Nc6").assertTurn("white").assertMaterial(0).assertMoveCount(4);
+  });
+
+  it("is still the same variant after saving and loading", () => {
+    const engine = new ChessEngine(engineFlags(id));
+    engine.makeMove(6, 4, 4, 4); // e4
+    const loaded = new ChessEngine();
+    loaded.deserialize(JSON.parse(JSON.stringify(engine.serialize())));
+    expect(loaded.variantFlags()).toEqual(engineFlags(id));
+    expect(loaded.getPiece(4, 4)).toEqual({ type: "pawn", color: "white" });
+  });
+
+  it("has a Chess960 version", () => {
+    const engine = new ChessEngine();
+    setUpEngine(engine, variantKey(id, true));
+    expect(engine[id]).toBe(true);
     const backRank = [0, 1, 2, 3, 4, 5, 6, 7].map((file) => engine.getPiece(7, file).type);
     expect(backRank.toSorted()).toEqual(["bishop", "bishop", "king", "knight", "knight", "queen", "rook", "rook"]);
   });

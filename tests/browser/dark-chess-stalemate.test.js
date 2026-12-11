@@ -65,8 +65,7 @@ test.describe("Dark Chess — stalemate reveals board in history review", () => 
     await game.assertBoardRevealed("white");
 
     for (let i = 0; i < 19; i++) {
-      await game.pages["white"].click("#btn-review-next");
-      await game.pages["white"].waitForTimeout(200);
+      await game.reviewNext("white");
       await game.assertBoardRevealed("white");
     }
 
@@ -84,8 +83,7 @@ test.describe("Dark Chess — stalemate reveals board in history review", () => 
     await game.assertBoardRevealed("black");
 
     for (let i = 0; i < 19; i++) {
-      await game.pages["black"].click("#btn-review-next");
-      await game.pages["black"].waitForTimeout(200);
+      await game.reviewNext("black");
       await game.assertBoardRevealed("black");
     }
 

@@ -65,7 +65,7 @@ describe("Ice Skate Chess", () => {
   // ── Capture at max distance ─────────────────────────────────────────
 
   it("capturing an enemy piece at max distance works", () => {
-    chessFromPosition("....k.../......../......../......../......../......../......../R......r", {
+    chessFromPosition("K...k.../......../......../......../......../......../......../R......r", {
       variant: "iceskate",
       turn: "white",
       castling: { white: { king: false, queen: false }, black: { king: false, queen: false } },
@@ -90,7 +90,7 @@ describe("Ice Skate Chess", () => {
   // ── Preview ────────────────────────────────────────────────────────
 
   it("preview capture at maximum slide distance", () => {
-    chessFromPosition("....k.../......../......../......../......../......../......../R......r", {
+    chessFromPosition("K...k.../......../......../......../......../......../......../R......r", {
       variant: "iceskate",
       turn: "white",
       castling: { white: { king: false, queen: false }, black: { king: false, queen: false } },

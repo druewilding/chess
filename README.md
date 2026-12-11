@@ -98,6 +98,7 @@ npm run test:watch  # watch mode
 | `tests/iceskate.test.js`   | Forced maximum slide, check-blocking exception, captures                          |
 | `tests/superchess.test.js` | Amazon promotion, amazon movement (queen + knight), checkmate                     |
 | `tests/risky.test.js`      | No check/pin rules, king capture, point scoring, castling through check, notation |
+| `tests/variants.test.js`   | The variant list, and checks every variant gets (opening, saving, Chess960)       |
 
 Replay tests in `tests/replays/` drive the engine through full recorded games and verify capture accounting at every move.
 
@@ -123,9 +124,11 @@ npx playwright test tests/browser/dark-chess-draw.test.js --headed
 | `tests/browser/dark-chess-draw.test.js`         | Board and notation fully revealed after an agreed draw (Dark Chess)                     |
 | `tests/browser/dark-chess-stalemate.test.js`    | Board and notation fully revealed after stalemate (Dark Chess)                          |
 | `tests/browser/risky-chess-game-over.test.js`   | Game-over text from both perspectives, capturer loses on points, draw on equal material |
+| `tests/browser/risky-chess-repetition.test.js`  | Threefold repetition decided by board material, or a draw when it's equal               |
+| `tests/browser/superchess-captures.test.js`     | Amazon promotions in the capture pens, with previews, through to checkmate              |
 | `tests/browser/replays/2026-04-14-dark.test.js` | Full game replay — capture accounting correct from both perspectives                    |
 
-Browser tests require a running local server — the Playwright config starts one automatically via `start-test.sh`.
+Browser tests require a running local server — the Playwright config starts one automatically via `start-test.sh`. They play on the Firebase project in `.env`, and each test deletes its game when it finishes. They're too slow for GitHub Actions, so run them before a release.
 
 ## Running Locally
 
