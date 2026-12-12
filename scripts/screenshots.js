@@ -65,7 +65,7 @@ function startingPieces(backRank = BACK_RANK) {
 }
 
 // One entry per image. Each shot either plays `moves` (from–to pairs, white
-// first, ending with white to move) or sets up `pieces`, then selects `select`.
+// first, ending with white to move, and "=amazon" after a promotion) or sets up `pieces`, then selects `select`.
 // A shot with `crop` (the top-left and bottom-right squares, e.g. "a3:c1") is an
 // icon: just those squares, without coordinates.
 const SHOTS = [
@@ -100,15 +100,14 @@ const SHOTS = [
   {
     file: "superchess.webp",
     variant: "superchess",
-    // A promoted Amazon moves like a queen and a knight
-    pieces: (() => {
-      const pieces = startingPieces();
-      delete pieces.b2;
-      delete pieces.b7;
-      pieces.b5 = "white amazon";
-      return pieces;
-    })(),
-    select: "b5",
+    // Black takes the queen, but the pawn promotes to an Amazon, taking the
+    // rook. She comes to the centre, where the knight attacks her: she moves
+    // like a queen and a knight, so she can take it with a knight's jump
+    moves: [
+      ...["e2e4", "d7d5", "e4d5", "c7c6", "d5c6", "c8g4", "c6b7", "g4d1"],
+      ...["b7a8=amazon", "d1g4", "a8e4", "g8f6"],
+    ],
+    select: "e4",
   },
   {
     file: "guilty-chess.webp",
@@ -152,7 +151,7 @@ const SHOTS = [
   {
     file: "icons/dark.webp",
     variant: "dark",
-    // The bishop's torch reveals a hidden knight
+    // In an endgame, the bishop's torch along the long diagonal reveals a hidden knight
     pieces: { a1: "white bishop", c3: "black knight", e1: "white king", h8: "black king" },
     select: "a1",
     crop: "a3:c1",
@@ -181,7 +180,12 @@ function square(name) {
 }
 
 async function setUpPosition(page, shot) {
-  const moves = (shot.moves ?? []).map((move) => [square(move.slice(0, 2)), square(move.slice(2, 4))]);
+  // From–to pairs, with a promotion after "=": "b7a8=amazon"
+  const moves = (shot.moves ?? []).map((move) => [
+    square(move.slice(0, 2)),
+    square(move.slice(2, 4)),
+    move.split("=")[1] ?? null,
+  ]);
   const pieces = shot.pieces ? board(shot.pieces).map((p) => ({ ...p, ...square(p.square) })) : null;
 
   const problem = await page.evaluate(
@@ -195,8 +199,8 @@ async function setUpPosition(page, shot) {
         engine.reset(position);
       }
       let lastMove = null;
-      for (const [from, to] of moves) {
-        lastMove = engine.makeMove(from.rank, from.file, to.rank, to.file);
+      for (const [from, to, promotion] of moves) {
+        lastMove = engine.makeMove(from.rank, from.file, to.rank, to.file, promotion);
         if (!lastMove) return `illegal move from ${JSON.stringify(from)} to ${JSON.stringify(to)}`;
       }
       if (engine.turn !== "white") return "the position must end with white to move";
@@ -221,6 +225,11 @@ async function takeShot(browser, shot) {
   await page.goto(`${BASE}/game.html#bot:${shot.variant}:white`);
   await page.waitForSelector("#chess-board .square");
   await page.waitForFunction(() => document.getElementById("game-status").textContent.includes("Your turn"));
+  // klods-css comes from a CDN: without it the board is unstyled, with page text around it
+  const styled = await page.evaluate(() =>
+    getComputedStyle(document.documentElement).getPropertyValue("--klods-color-accent").trim()
+  );
+  if (!styled) throw new Error(`${shot.file}: klods-css didn't load from the CDN, so the page is unstyled`);
 
   await setUpPosition(page, shot);
   if (shot.select) {

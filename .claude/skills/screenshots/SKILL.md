@@ -53,9 +53,10 @@ The script starts its own server on port 3848, opens a bot game for each shot, s
    },
    ```
 
-   For a position you can't reach by normal moves (like a promoted piece), give `pieces` instead of `moves`. Start from `startingPieces()` and change it; see the Superchess shot.
+   A promotion goes after `=`: `"b7a8=amazon"` (see the Superchess shot). Only give `pieces` instead of `moves` for a board no game could reach in a few moves, such as Chess960's starting position.
 
-3. Pick a position that shows the variant's rule as clearly as possible:
+3. Pick a position from a game someone could really play, that shows the variant's rule as clearly as possible:
+   - Every move should make sense for a player: an opening, a gambit, a trap, or a mistake the variant invites (walking into a pawn you can't see in Dark Chess, ignoring "check" in Risky Chess). Never a board that no game could reach.
    - Select a piece whose highlighted moves show the rule: capture corners on the squares that are only possible in this variant, dots where it can go.
    - Keep it to a few moves from the start, so the board is easy to read.
    - The moves must end with white to move (an even number of moves). The script stops with an error if a move is illegal in that variant or it's black's turn.
@@ -78,7 +79,7 @@ The script starts its own server on port 3848, opens a bot game for each shot, s
    },
    ```
 
-   Put only the pieces the move needs in the corner, and anything that limits the move (a blocking pawn, the kings) just outside it. The real legal moves are drawn, so if extra dots clutter the corner, block those lines from outside it.
+   Icons have no coordinates, so the corner can stand for any 3×3 part of the board: a guilty pawn on b2 reads as one that has captured its way up the board. Keep what's in it believable all the same. In Dark Chess, keep it mostly dark: each of your own pieces lights its square. Put only the pieces the move needs in the corner, and anything that limits the move (a blocking pawn, the kings) just outside it. The real legal moves are drawn, so if extra dots clutter the corner, block those lines from outside it.
 
 3. Run `npm run screenshots -- icons` and look at the icon on the home page, where it's small.
 
