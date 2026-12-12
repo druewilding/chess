@@ -677,6 +677,16 @@
     pointer-events: none;
   }
 
+  /* Guilty Chess: a ring would vanish into a chip's red edge, so a guilty
+     piece that can be captured has its square's corners filled instead */
+  .square.legal-capture:has(> .guilt-token:not([hidden]))::after {
+    width: 100%;
+    height: 100%;
+    border: none;
+    border-radius: 0;
+    background: radial-gradient(circle closest-side, transparent 94%, var(--board-capture) 95%);
+  }
+
   /* Guilty Chess: a chip under a guilty piece, like a poker chip or a
      draught, that fades in and out (half faded while a bishop absolves it) */
   .guilt-token {
