@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.2.0](https://github.com/druewilding/chess/compare/v1.1.0...v1.2.0) (2026-12-12)
+
+
+### Features
+
+* Mark captures by filling the corners of the square ([#58](https://github.com/druewilding/chess/issues/58)) ([fc90290](https://github.com/druewilding/chess/commit/fc902901f49d33d5bdebb2eeed384ff4b0f0ef0e))
+* Preview the guilt chips while a move waits for confirmation ([#57](https://github.com/druewilding/chess/issues/57)) ([843ba18](https://github.com/druewilding/chess/commit/843ba18e3706f362980e5241b57526f4bf5fefd9))
+
+
+### Bug Fixes
+
+* Keep resign and draw off after the game ends, in history review too ([#59](https://github.com/druewilding/chess/issues/59)) ([5ef1731](https://github.com/druewilding/chess/commit/5ef1731d6e38b46c219145bfc8303d34970301c9))
+
+
+### Documentation
+
+* Show the Superchess amazon in the centre, in a real game ([#60](https://github.com/druewilding/chess/issues/60)) ([6e5aa87](https://github.com/druewilding/chess/commit/6e5aa872d5bf0617383c16b3ccdcbf7266c31d63))
+
 ## [1.1.0](https://github.com/druewilding/chess/compare/v1.0.0...v1.1.0) (2026-12-11)
 
 
