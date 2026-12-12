@@ -986,12 +986,19 @@
         updateGameOverButtons();
       }
 
+      // Whether the game itself is over. While reviewing, engine holds an earlier
+      // position, which isn't over, so look at the live one: the last snapshot.
+      function isGameOver() {
+        if (reviewIndex === null) return engine.gameOver;
+        return Boolean(positionSnapshots[positionSnapshots.length - 1]?.gameOver);
+      }
+
       function updateGameOverButtons() {
         const resignBtn = document.getElementById("btn-resign");
         const drawBtn = document.getElementById("btn-draw");
         if (!resignBtn || !drawBtn) return;
-        resignBtn.disabled = engine.gameOver;
-        drawBtn.disabled = engine.gameOver;
+        resignBtn.disabled = isGameOver();
+        drawBtn.disabled = isGameOver();
       }
 
       function updateLabels() {
@@ -1239,7 +1246,7 @@
 
       // Control buttons
       document.getElementById("btn-resign").addEventListener("click", async () => {
-        if (engine.gameOver) return;
+        if (isGameOver()) return;
         const confirmed = await askToConfirm({
           title: "Resign this game?",
           message: `${isBotMode ? "The bot" : "Your opponent"} wins. You can't undo this.`,
@@ -1247,7 +1254,7 @@
           cancelLabel: "Keep playing",
           danger: true,
         });
-        if (confirmed && !engine.gameOver) {
+        if (confirmed && !isGameOver()) {
           if (isBotMode) {
             // While reviewing, engine holds an earlier position: go back to the
             // live one, and mark its snapshot as over so going back to it after
@@ -1267,14 +1274,14 @@
       });
 
       document.getElementById("btn-draw").addEventListener("click", async () => {
-        if (engine.gameOver) return;
+        if (isGameOver()) return;
         const confirmed = await askToConfirm({
           title: "Offer a draw?",
           message: "If your opponent accepts, the game ends in a draw.",
           confirmLabel: "Offer draw",
           cancelLabel: "Keep playing",
         });
-        if (confirmed && !engine.gameOver) {
+        if (confirmed && !isGameOver()) {
           gm.offerDraw(myColor);
           document.getElementById("game-status").textContent = "Draw offered…";
         }
