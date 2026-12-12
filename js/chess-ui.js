@@ -293,11 +293,21 @@ export class ChessUI {
       }
     }
 
-    // The move just made: a guilty piece that made it takes its chip along
+    // The move just made: a guilty piece that made it takes its chip along, and
+    // when castling, so does a guilty rook
     const move = this.lastMove;
-    const fromKey = move ? `${move.from.rank},${move.from.file}` : null;
-    const toKey = move ? `${move.to.rank},${move.to.file}` : null;
-    let travelling = null;
+    const journeys = new Map(); // from "rank,file" → to { rank, file }
+    if (move) {
+      journeys.set(`${move.from.rank},${move.from.file}`, move.to);
+      if (move.castling) {
+        const rookFile = this.engine.getInitialRookFile(move.castling);
+        journeys.set(`${move.from.rank},${rookFile}`, {
+          rank: move.from.rank,
+          file: move.castling === "king" ? 5 : 3,
+        });
+      }
+    }
+    const travelling = new Map(); // to "rank,file" → { token, to }
 
     // Chips that no longer belong where they are
     for (const [key, token] of this.guiltTokens) {
@@ -307,10 +317,12 @@ export class ChessUI {
       this.guiltTokens.delete(key);
       const [rank, file] = key.split(",").map(Number);
       const now = this.engine.getPiece(rank, file);
+      const to = journeys.get(key);
       if (!want && now?.color === token.color && now.type === token.type) {
         fadeOut(token); // absolved where it stands
-      } else if (key === fromKey && !now) {
-        travelling = token; // its piece just moved
+      } else if (to && (!now || now.color !== token.color || now.type !== token.type)) {
+        // Its piece just moved (in Chess960 castling, the other piece may have landed here)
+        travelling.set(`${to.rank},${to.file}`, { token, to });
       } else {
         token.el.remove(); // captured (or the position jumped, in history review)
       }
@@ -319,9 +331,10 @@ export class ChessUI {
     for (const [key, { rank, file, piece }] of wanted) {
       let token = this.guiltTokens.get(key);
       if (!token) {
-        if (key === toKey && travelling?.color === piece.color) {
-          token = travelling; // (a pawn may have promoted on the way)
-          travelling = null;
+        const trip = travelling.get(key);
+        if (trip?.token.color === piece.color) {
+          token = trip.token; // (a pawn may have promoted on the way)
+          travelling.delete(key);
         } else {
           token = fadeIn(rank, file);
         }
@@ -335,14 +348,14 @@ export class ChessUI {
     }
 
     // A piece that moved and was absolved on arrival: its chip goes with it, then fades
-    if (travelling) {
-      const arrived = this.engine.getPiece(move.to.rank, move.to.file);
-      if (arrived?.color === travelling.color) {
-        squareFor(move.to.rank, move.to.file).prepend(travelling.el);
-        travelling.el.getBoundingClientRect(); // lay it out in its new square, or it won't fade
-        fadeOut(travelling);
+    for (const { token, to } of travelling.values()) {
+      const arrived = this.engine.getPiece(to.rank, to.file);
+      if (arrived?.color === token.color) {
+        squareFor(to.rank, to.file).prepend(token.el);
+        token.el.getBoundingClientRect(); // lay it out in its new square, or it won't fade
+        fadeOut(token);
       } else {
-        travelling.el.remove();
+        token.el.remove();
       }
     }
   }
