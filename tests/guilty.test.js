@@ -92,6 +92,28 @@ describe("Guilty Chess", () => {
     );
   });
 
+  it("lets two guilty kings stand next to each other", () => {
+    chessFromPosition(position({ e8: "k!", e6: "K!", a2: "P" }), {
+      variant: "guilty",
+      turn: "black",
+    }).assertLegalMovesInclude("e8", "d7", "e7", "f7");
+  });
+
+  it("doesn't let a guilty king step next to an innocent king, which still attacks", () => {
+    chessFromPosition(position({ e8: "k!", e6: "K", a2: "P" }), { variant: "guilty", turn: "black" }).assertLegalMoves(
+      "e8",
+      "d8",
+      "f8"
+    );
+  });
+
+  it("gives check when an innocent king steps next to a guilty king", () => {
+    chessFromPosition(position({ e8: "k", e6: "K!", a2: "P" }), { variant: "guilty", turn: "black" })
+      .play("Kd7")
+      .assertCheck(true)
+      .assertLegalMovesExclude("e6", "d6", "e7"); // it can't stay next to the king
+  });
+
   it("isn't checkmate when the mating piece is guilty", () => {
     chessFromPosition(position({ h8: "k", g7: "p", h7: "p", a1: "R!", g1: "K" }), { variant: "guilty" })
       .play("Ra8") // a back-rank mate, if the rook weren't guilty
@@ -154,6 +176,22 @@ describe("Guilty Chess", () => {
     })
       .assertLegalMovesExclude("b5", "d7")
       .assertLegalMovesInclude("b5", "c6");
+  });
+
+  it("doesn't allow a bishop move that absolves the enemy king next to your king", () => {
+    // Both kings are guilty, so they can stand side by side. A bishop on d6 is
+    // next to the black king only: absolved, it would attack the white king.
+    chessFromPosition(position({ e4: "K!", e5: "k!", b8: "B", a2: "P" }), { variant: "guilty" })
+      .assertLegalMovesExclude("b8", "d6")
+      .assertLegalMovesInclude("b8", "c7");
+  });
+
+  it("allows a bishop move that absolves your own king next to the enemy king, which is check", () => {
+    // A bishop on f3 is next to the white king only: absolved, it attacks the black king
+    chessFromPosition(position({ e4: "K!", e5: "k!", h1: "B", a2: "P" }), { variant: "guilty" })
+      .play("Bf3")
+      .assertInnocent("e4")
+      .assertCheck(true);
   });
 
   it("absolves a piece that stays next to a bishop until the end of its side's next turn", () => {
