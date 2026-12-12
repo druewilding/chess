@@ -9,7 +9,7 @@ Each variant has one screenshot in `assets/images/`, named in its `screenshot` f
 
 Each variant also has an icon in `assets/images/icons/<id>.webp`, named in its `icon` field. It's the picture beside the variant's name in the list on the home page.
 
-All of them are taken from the real board by `scripts/screenshots.js`, so they look exactly like the game (the move dots, capture rings, Dark Chess fog). Never draw them by hand or in CSS.
+All of them are taken from the real board by `scripts/screenshots.js`, so they look exactly like the game (the move dots, capture corners, Dark Chess fog). Never draw them by hand or in CSS.
 
 Screenshots are:
 
@@ -23,8 +23,8 @@ Screenshots are:
 Icons are:
 
 - the bottom-left 3×3 corner of a board (a1 to c3), without coordinates, at 1× (about 180px square; the page shows them at 56px)
-- drawn with heavier capture rings and move dots (`ICON_STYLE`), so they're still readable that small
-- one move: a white piece selected, with dots where it can go and rings on what it can capture, showing the variant's rule
+- drawn with heavier capture corners and move dots (`ICON_STYLE`), so they're still readable that small
+- one move: a white piece selected, with dots where it can go and corners on what it can capture, showing the variant's rule
 - set up with `pieces`, with both kings outside the corner unless a king is the point (as in Risky Chess)
 - WebP, about 3 KB each
 
@@ -56,7 +56,7 @@ The script starts its own server on port 3848, opens a bot game for each shot, s
    For a position you can't reach by normal moves (like a promoted piece), give `pieces` instead of `moves`. Start from `startingPieces()` and change it; see the Superchess shot.
 
 3. Pick a position that shows the variant's rule as clearly as possible:
-   - Select a piece whose highlighted moves show the rule: capture rings on the squares that are only possible in this variant, dots where it can go.
+   - Select a piece whose highlighted moves show the rule: capture corners on the squares that are only possible in this variant, dots where it can go.
    - Keep it to a few moves from the start, so the board is easy to read.
    - The moves must end with white to move (an even number of moves). The script stops with an error if a move is illegal in that variant or it's black's turn.
 
@@ -87,7 +87,7 @@ The script starts its own server on port 3848, opens a bot game for each shot, s
 Look at every image you took (open it with the Read tool) before calling it done. Check that:
 
 - the board shows the position you meant, with the right piece selected (yellow square)
-- the move dots and capture rings show the variant's rule
+- the move dots and capture corners show the variant's rule
 - the last move is highlighted (in Dark Chess the opponent's last move stays hidden; that's correct)
 - the corners are rounded and the background is transparent, with a soft shadow
 

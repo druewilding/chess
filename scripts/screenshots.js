@@ -30,10 +30,10 @@ const SCALE = 2;
 const WEBP_QUALITY = 0.85;
 
 // Icons are shown at about a third of their size, so they hide the coordinates
-// and draw the capture rings and move dots heavier to stay readable
+// and draw the capture corners and move dots heavier to stay readable
 const ICON_STYLE = `
   .coord { display: none; }
-  .square.legal-capture::after { border-width: 7px; }
+  .square.legal-capture::after { --capture-corners: 80%; }
   .square.legal-move::after { width: 34%; height: 34%; }
 `;
 

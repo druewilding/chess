@@ -666,25 +666,14 @@
     pointer-events: none;
   }
 
-  /* Legal capture ring */
+  /* Legal capture: the square's corners filled, around the piece (a ring
+     would vanish into a Guilty Chess chip's red edge) */
   .square.legal-capture::after {
     content: "";
     position: absolute;
-    width: 90%;
-    height: 90%;
-    border: 3px solid var(--board-capture);
-    border-radius: 50%;
+    inset: 0;
+    background: radial-gradient(circle closest-side, transparent var(--capture-corners, 94%), var(--board-capture) 0);
     pointer-events: none;
-  }
-
-  /* Guilty Chess: a ring would vanish into a chip's red edge, so a guilty
-     piece that can be captured has its square's corners filled instead */
-  .square.legal-capture:has(> .guilt-token:not([hidden]))::after {
-    width: 100%;
-    height: 100%;
-    border: none;
-    border-radius: 0;
-    background: radial-gradient(circle closest-side, transparent 94%, var(--board-capture) 95%);
   }
 
   /* Guilty Chess: a chip under a guilty piece, like a poker chip or a
@@ -856,6 +845,11 @@
 
   .dark-illuminated {
     box-shadow: inset 0 0 18px 4px var(--board-torch);
+  }
+
+  /* Capture corners above the fog bleeding in from the squares around */
+  .square.dark-illuminated.legal-capture::after {
+    z-index: 6;
   }
 
   /* ===== Promotion and castling dialogs ===== */
