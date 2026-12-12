@@ -424,6 +424,23 @@ class ChessTestGame {
     return this;
   }
 
+  /**
+   * Assert which pieces would be guilty after the previewed move (Guilty Chess):
+   * every guilty square, with "~" for one that's being absolved ("d4~").
+   */
+  assertPreviewGuilt(...expected) {
+    if (!this._pending) throw new Error("No preview active. Call .preview() first.");
+    const p = this._pending;
+    const result = this.engine.previewMoveResult(p.fromRank, p.fromFile, p.toRank, p.toFile, p.promotion, p.castling);
+    const name = ({ rank, file }) => `${"abcdefgh"[file]}${8 - rank}`;
+    const actual = result.guilt.map((g) => `${name(g)}${g.absolving ? "~" : ""}`).sort();
+    const want = [...expected].sort();
+    if (JSON.stringify(actual) !== JSON.stringify(want)) {
+      throw new Error(`Preview guilt: expected [${want}], got [${actual}]`);
+    }
+    return this;
+  }
+
   /** Assert preview ends the game (check/checkmate/stalemate/draw). */
   assertPreviewResult(expected) {
     if (!this._pending) throw new Error("No preview active. Call .preview() first.");

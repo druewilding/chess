@@ -287,6 +287,51 @@ describe("Guilty Chess", () => {
     expect(checkers.toSorted()).toEqual(["bishop", "queen", "rook"]);
   });
 
+  // ── Previewing a move ──────────────────────────────────────────────
+  // The chips show what a move would do while it waits for confirmation
+
+  it("previews a piece becoming guilty when it captures", () => {
+    chess("guilty").play("e4", "d5").preview("exd5").assertPreviewGuilt("d5").cancelPreview().assertInnocent("e4");
+  });
+
+  it("previews a capturing bishop starting to absolve itself", () => {
+    chessFromPosition(position({ a8: "k", g5: "n", d2: "B", h1: "K" }), { variant: "guilty" })
+      .preview("Bxg5")
+      .assertPreviewGuilt("g5~");
+  });
+
+  it("previews a bishop absolving the guilty pieces it moves next to", () => {
+    chessFromPosition(position({ h8: "k", c4: "p!", d4: "N!", a7: "R!", f1: "B", h1: "K" }), { variant: "guilty" })
+      .preview("Bd3")
+      .assertPreviewGuilt("a7")
+      .cancelPreview()
+      .assertGuilty("c4", "d4", "a7");
+  });
+
+  it("previews a piece moving next to a bishop, to be absolved", () => {
+    chessFromPosition(position({ h8: "k", d5: "b", b2: "N!", a1: "K" }), { variant: "guilty" })
+      .preview("Nc4")
+      .assertPreviewGuilt("c4~");
+  });
+
+  it("previews a piece absolved as its side's turn ends next to a bishop", () => {
+    chessFromPosition(position({ h8: "k", d4: "N~", e3: "B", h1: "K" }), { variant: "guilty" })
+      .preview("Kg1")
+      .assertPreviewGuilt();
+  });
+
+  it("previews a bishop moving away, so a piece stops being absolved", () => {
+    chessFromPosition(position({ h8: "k", d4: "N~", e3: "b", h1: "K" }), { variant: "guilty", turn: "black" })
+      .preview("Bh6")
+      .assertPreviewGuilt("d4");
+  });
+
+  it("previews a guilty piece being captured", () => {
+    chessFromPosition(position({ h8: "k", d5: "n!", d1: "R", h1: "K" }), { variant: "guilty" })
+      .preview("Rxd5")
+      .assertPreviewGuilt("d5");
+  });
+
   // ── Draws ──────────────────────────────────────────────────────────
 
   it("is a draw when guilty pieces can never be absolved: no bishops, and no pawns to promote to one", () => {

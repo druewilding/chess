@@ -134,6 +134,22 @@ export class ChessUI {
     return this.engine.getPiece(rank, file);
   }
 
+  // While a move waits for confirmation, where the piece on a square is shown
+  // (null if it's captured)
+  pendingSquare(rank, file) {
+    const { fromRank, fromFile, toRank, toFile, castling, enPassant } = this.pendingMoveConfirm;
+    if (rank === fromRank && file === fromFile) return { rank: toRank, file: toFile };
+    if (castling) {
+      if (rank === fromRank && file === this.engine.getInitialRookFile(castling)) {
+        return { rank, file: castling === "king" ? 5 : 3 };
+      }
+      return { rank, file };
+    }
+    if (rank === toRank && file === toFile) return null;
+    if (enPassant && rank === fromRank && file === toFile) return null;
+    return { rank, file };
+  }
+
   /**
    * Guilty Chess: the chip under each guilty piece. A chip is an element of its
    * own that stays put between renders, so it can fade: in when a piece becomes
@@ -142,35 +158,129 @@ export class ChessUI {
    * turn (isBeingAbsolved). A guilty piece's chip goes with it when it moves.
    * When a guilty piece is captured, its chip goes with it at once, and the
    * capturer's fades in.
+   *
+   * While a move waits for confirmation, the chips show what the move would do
+   * (from the engine's preview, `preview.guilt`), as the board shows a check.
+   * Cancelling puts them back as they were, and confirming keeps them.
    */
-  updateGuiltTokens() {
+  updateGuiltTokens(preview = null) {
     if (!this.guiltTokens) this.guiltTokens = new Map(); // "rank,file" → { el, color, type }
+    if (!this.engine.guilty && !this.guiltTokens.size && !this.guiltPreview) return;
     const squareFor = (rank, file) => this.squares[this.flipped ? 7 - rank : rank][this.flipped ? 7 - file : file];
-
-    // While a move waits for confirmation, the chips only follow what the preview
-    // shows: the mover's goes with it, and a captured piece's hides. Cancelling
-    // puts them back as they were, and confirming makes the move as usual.
-    const pending = this.pendingMoveConfirm;
-    if (pending) {
-      for (const [key, token] of this.guiltTokens) {
-        const [rank, file] = key.split(",").map(Number);
-        const moving = rank === pending.fromRank && file === pending.fromFile;
-        const captured =
-          !pending.castling &&
-          ((rank === pending.toRank && file === pending.toFile) ||
-            (pending.enPassant && rank === pending.fromRank && file === pending.toFile));
-        const square = moving ? squareFor(pending.toRank, pending.toFile) : squareFor(rank, file);
-        if (token.el.parentElement !== square) square.prepend(token.el);
-        token.el.hidden = captured && !moving;
-      }
-      return;
-    }
 
     const fadeOut = (token) => {
       token.el.classList.remove("guilt-token--shown");
       token.el.addEventListener("transitionend", () => token.el.remove(), { once: true });
       setTimeout(() => token.el.remove(), 2000); // (no transitionend with reduced motion)
     };
+
+    const fadeIn = (rank, file) => {
+      const el = document.createElement("span");
+      el.className = "guilt-token";
+      squareFor(rank, file).prepend(el);
+      el.getBoundingClientRect(); // start from transparent, so it fades in
+      el.classList.add("guilt-token--shown");
+      // A new chip shows at full before it can dim: a bishop that captures is
+      // seen to be guilty, then to start absolving itself
+      const dimFrom = Date.now() + parseFloat(getComputedStyle(el).transitionDuration) * 1000;
+      return { el, dimFrom };
+    };
+
+    // Dimmed only while it really will be absolved
+    const setDim = (token, dim) => {
+      token.dim = dim;
+      const wait = (token.dimFrom ?? 0) - Date.now();
+      if (wait <= 0) {
+        token.el.classList.toggle("guilt-token--repenting", token.dim);
+      } else if (!token.dimTimer) {
+        token.dimTimer = setTimeout(() => {
+          token.dimTimer = null;
+          token.el.classList.toggle("guilt-token--repenting", token.dim);
+        }, wait);
+      }
+    };
+
+    // Each previewed chip on its square (again, if the board was rebuilt)
+    const placePreview = (plan) => {
+      for (const { token, rank, file } of plan.places) {
+        const square = squareFor(rank, file);
+        if (token.el.parentElement !== square) square.prepend(token.el);
+      }
+    };
+
+    // ── A move waiting for confirmation: show what it would do ──
+    const pending = this.pendingMoveConfirm;
+    if (pending && preview) {
+      if (this.guiltPreview?.pending === pending) {
+        placePreview(this.guiltPreview); // already showing it
+        return;
+      }
+      this.restoreGuiltPreview();
+
+      const after = new Map(preview.guilt.map((g) => [`${g.rank},${g.file}`, g]));
+      const moveCount = this.engine.moveHistory.length;
+      const plan = { pending, moveCount, tokens: new Map(), places: [], hidden: [], absolved: [], added: [] };
+
+      for (const [key, token] of this.guiltTokens) {
+        const [rank, file] = key.split(",").map(Number);
+        const to = this.pendingSquare(rank, file);
+        if (!to) {
+          token.el.hidden = true; // captured
+          plan.hidden.push(token);
+          continue;
+        }
+        plan.places.push({ token, ...to });
+        const toKey = `${to.rank},${to.file}`;
+        const still = after.get(toKey);
+        if (still?.color === token.color) {
+          plan.tokens.set(toKey, { token, type: still.type });
+          setDim(token, still.absolving);
+        } else {
+          token.el.classList.remove("guilt-token--shown"); // absolved
+          plan.absolved.push(token);
+        }
+      }
+
+      for (const [key, g] of after) {
+        if (plan.tokens.has(key)) continue;
+        const token = { ...fadeIn(g.rank, g.file), color: g.color, type: g.type };
+        setDim(token, g.absolving);
+        plan.tokens.set(key, { token, type: g.type });
+        plan.places.push({ token, rank: g.rank, file: g.file });
+        plan.added.push(token);
+      }
+
+      this.guiltPreview = plan;
+      placePreview(plan);
+      return;
+    }
+
+    // ── A previewed move: in flight, made, or cancelled ──
+    if (this.guiltPreview) {
+      const plan = this.guiltPreview;
+      const made =
+        this.engine.moveHistory.length === plan.moveCount + 1 &&
+        this.lastMove?.from.rank === plan.pending.fromRank &&
+        this.lastMove?.from.file === plan.pending.fromFile &&
+        this.lastMove?.to.rank === plan.pending.toRank &&
+        this.lastMove?.to.file === plan.pending.toFile;
+      if (made) {
+        // The chips are already where the move left them
+        this.guiltPreview = null;
+        for (const token of plan.hidden) token.el.remove();
+        for (const token of plan.absolved) fadeOut(token);
+        this.guiltTokens = new Map();
+        for (const [key, { token, type }] of plan.tokens) {
+          token.type = type; // (a pawn may have promoted)
+          this.guiltTokens.set(key, token);
+        }
+      } else if (this.moveInFlight && this.engine.moveHistory.length === plan.moveCount) {
+        placePreview(plan); // the piece is on its way: keep showing where it's going
+        return;
+      } else {
+        this.restoreGuiltPreview();
+      }
+    }
 
     // Where the chips should be now
     const wanted = new Map();
@@ -213,15 +323,7 @@ export class ChessUI {
           token = travelling; // (a pawn may have promoted on the way)
           travelling = null;
         } else {
-          const el = document.createElement("span");
-          el.className = "guilt-token";
-          token = { el };
-          squareFor(rank, file).prepend(el);
-          el.getBoundingClientRect(); // start from transparent, so it fades in
-          el.classList.add("guilt-token--shown");
-          // A new chip shows at full before it can dim: a bishop that captures is
-          // seen to be guilty, then to start absolving itself
-          token.dimFrom = Date.now() + parseFloat(getComputedStyle(el).transitionDuration) * 1000;
+          token = fadeIn(rank, file);
         }
         token.color = piece.color;
         token.type = piece.type;
@@ -229,17 +331,7 @@ export class ChessUI {
       }
       const square = squareFor(rank, file);
       if (token.el.parentElement !== square) square.prepend(token.el);
-      // Dimmed only while it really will be absolved
-      token.dim = this.engine.isBeingAbsolved(rank, file);
-      const wait = (token.dimFrom ?? 0) - Date.now();
-      if (wait <= 0) {
-        token.el.classList.toggle("guilt-token--repenting", token.dim);
-      } else if (!token.dimTimer) {
-        token.dimTimer = setTimeout(() => {
-          token.dimTimer = null;
-          token.el.classList.toggle("guilt-token--repenting", token.dim);
-        }, wait);
-      }
+      setDim(token, this.engine.isBeingAbsolved(rank, file));
     }
 
     // A piece that moved and was absolved on arrival: its chip goes with it, then fades
@@ -253,6 +345,21 @@ export class ChessUI {
         travelling.el.remove();
       }
     }
+  }
+
+  // Guilty Chess: undo a move preview's chips (the move was cancelled). The
+  // chips it added go, and the rest go back to how they were: the caller puts
+  // them back on their squares and dims them again.
+  restoreGuiltPreview() {
+    const plan = this.guiltPreview;
+    if (!plan) return;
+    this.guiltPreview = null;
+    for (const token of plan.added) {
+      clearTimeout(token.dimTimer);
+      token.el.remove();
+    }
+    for (const token of plan.hidden) token.el.hidden = false;
+    for (const token of plan.absolved) token.el.classList.add("guilt-token--shown");
   }
 
   render() {
@@ -274,9 +381,11 @@ export class ChessUI {
     let previewIsCheckmate = false;
     let previewIsStalemate = false;
     let previewIsDraw = false;
+    let previewResult = null;
     if (this.pendingMoveConfirm) {
       const { fromRank, fromFile, toRank, toFile, promotion, castling } = this.pendingMoveConfirm;
       const result = this.engine.previewMoveResult(fromRank, fromFile, toRank, toFile, promotion || null, castling);
+      previewResult = result;
       previewIsDraw = result.draw;
       if (!this.engine.risky && (result.check || result.checkmate || result.stalemate)) {
         const movingPiece = this.engine.getPiece(fromRank, fromFile);
@@ -437,7 +546,7 @@ export class ChessUI {
       }
     }
 
-    this.updateGuiltTokens();
+    this.updateGuiltTokens(previewResult);
   }
 
   handleSquareClick(rank, file) {
@@ -597,10 +706,12 @@ export class ChessUI {
     this.selectedSquare = null;
     this.legalMoves = [];
     this.interactive = false;
+    this.moveInFlight = true; // (Guilty Chess: a previewed move's chips stay as they were previewed)
     this.render(); // board shows piece at source, no highlights
 
     this.animateMove(fromRank, fromFile, toRank, toFile, piece.type, piece.color, () => {
       const moveData = this.engine.makeMove(fromRank, fromFile, toRank, toFile, promotion, castling);
+      this.moveInFlight = false;
       if (!moveData) {
         this.render();
         return;
