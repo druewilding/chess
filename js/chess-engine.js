@@ -881,6 +881,7 @@ export class ChessEngine {
         draw: false,
         kingCapture: false,
         absolved: [],
+        guilt: [],
         capturedPieces: null,
       };
 
@@ -899,10 +900,22 @@ export class ChessEngine {
         draw: false,
         kingCapture: false,
         absolved: [],
+        guilt: [],
         capturedPieces: null,
       };
     }
     const capturedPieces = { white: [...this.capturedPieces.white], black: [...this.capturedPieces.black] };
+    // Guilty Chess: the guilty pieces after the move, and which are being absolved
+    const guilt = [];
+    if (this.guilty) {
+      for (let r = 0; r < 8; r++) {
+        for (let f = 0; f < 8; f++) {
+          const p = this.board[r][f];
+          if (p?.guilty)
+            guilt.push({ rank: r, file: f, color: p.color, type: p.type, absolving: this.isBeingAbsolved(r, f) });
+        }
+      }
+    }
     this.deserialize(savedState);
     return {
       check: !!moveData.check,
@@ -911,6 +924,7 @@ export class ChessEngine {
       draw: !!moveData.draw,
       kingCapture: !!moveData.kingCapture,
       absolved: moveData.absolved ?? [], // Guilty Chess: the squares a bishop absolved
+      guilt,
       capturedPieces,
     };
   }

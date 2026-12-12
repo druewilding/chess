@@ -84,6 +84,7 @@ These were agreed with the user (and Luna), so keep them:
 - A move that would absolve an enemy piece checking your own king is illegal.
 - With no bishop on the board and no pawn left to promote to one, guilty pieces don't count as mating material.
 - In the UI, a guilty piece sits on a red-and-white poker chip. It fades in (to full first, even when it's dimming straight away), dims while it's being absolved, fades out when absolved, and moves with its piece. When a guilty piece is captured, its chip goes at once and the capturer's fades in.
+- While a move waits for confirmation, the chips preview what it would do, as the board previews a check: new chips fade in, absolved ones fade out, and dimming follows the result. Cancelling puts them back; confirming keeps them, so nothing fades in twice.
 - It's inspired by Bardelo Bardalini's "Remorse Chess" reel.
 
 ## Writing
