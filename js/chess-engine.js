@@ -166,7 +166,7 @@ export class ChessEngine {
         if (p) {
           const sym = p.type === "knight" ? "n" : p.type[0];
           hash += p.color === "white" ? sym.toUpperCase() : sym;
-          if (p.guilty) hash += p.repenting ? "~" : "!";
+          if (p.guilty) hash += p.repenting ? `~${p.repenting === true ? "" : p.repenting}~` : "!";
         } else {
           hash += "_";
         }
@@ -658,15 +658,21 @@ export class ChessEngine {
    * Guilty Chess: update everyone's guilt after a `color` piece has moved to
    * (toRank, toFile), capturing or not. In order:
    *
-   * 1. Each of the mover's guilty pieces that's next to a bishop (of either
-   *    colour) now, and was at the end of its side's last turn too
-   *    (`repenting`), is absolved. A bishop counts as next to itself, so a
-   *    bishop that captures is absolved at the end of its side's next turn.
+   * 1. Each of the mover's guilty pieces that's still next to a bishop it was
+   *    next to at the end of its side's last turn (`repenting`) is absolved. A
+   *    bishop counts as next to itself, so a bishop that captures is absolved at
+   *    the end of its side's next turn, wherever it goes. One that's next to a
+   *    bishop, but not the same one, starts repenting again with the new one.
    * 2. A piece that captured becomes guilty.
    * 3. A bishop that moved absolves every guilty piece next to it, of either
    *    colour. A pawn promoting to a bishop counts: a bishop has arrived.
-   * 4. A piece no longer next to any bishop (one moved away or was captured)
-   *    stops repenting, so it has to start again.
+   * 4. A piece no longer next to any bishop it's repenting with (one moved away
+   *    or was captured) stops repenting, so it has to start again.
+   *
+   * `repenting` is the squares of the bishops it's waiting by, such as "c4 e4".
+   * A bishop that moves next to a guilty piece absolves it at once, so a bishop
+   * a piece is waiting by never moves, and its square says which bishop it is.
+   * `true` (saved before this was kept) means any bishop next to it.
    *
    * Pieces are replaced, never changed in place. Returns the squares absolved in step 3.
    */
@@ -675,19 +681,22 @@ export class ChessEngine {
       const { guilty: _guilty, repenting: _repenting, ...innocent } = this.board[r][f];
       this.board[r][f] = innocent;
     };
+    const stopRepenting = (r, f) => {
+      const { repenting: _repenting, ...stillGuilty } = this.board[r][f];
+      this.board[r][f] = stillGuilty;
+    };
 
     for (let r = 0; r < 8; r++) {
       for (let f = 0; f < 8; f++) {
         const p = this.board[r][f];
         if (!p?.guilty || p.color !== color) continue;
-        const touching = this.isNextToBishop(r, f);
-        if (p.repenting && touching) {
+        const bishops = this.bishopsNextTo(r, f);
+        if (this.isBeingAbsolved(r, f)) {
           absolve(r, f);
-        } else if (touching) {
-          this.board[r][f] = { ...p, repenting: true };
+        } else if (bishops.length > 0) {
+          this.board[r][f] = { ...p, repenting: bishops.join(" ") };
         } else if (p.repenting) {
-          const { repenting: _repenting, ...stillGuilty } = p;
-          this.board[r][f] = stillGuilty;
+          stopRepenting(r, f);
         }
       }
     }
@@ -695,7 +704,8 @@ export class ChessEngine {
     const mover = this.board[toRank][toFile];
     if (captured) {
       this.board[toRank][toFile] = { ...mover, guilty: true };
-      if (this.isNextToBishop(toRank, toFile)) this.board[toRank][toFile].repenting = true;
+      const bishops = this.bishopsNextTo(toRank, toFile);
+      if (bishops.length > 0) this.board[toRank][toFile].repenting = bishops.join(" ");
     }
 
     const absolved = [];
@@ -712,11 +722,7 @@ export class ChessEngine {
 
     for (let r = 0; r < 8; r++) {
       for (let f = 0; f < 8; f++) {
-        const p = this.board[r][f];
-        if (p?.repenting && !this.isNextToBishop(r, f)) {
-          const { repenting: _repenting, ...stillGuilty } = p;
-          this.board[r][f] = stillGuilty;
-        }
+        if (this.board[r][f]?.repenting && !this.isBeingAbsolved(r, f)) stopRepenting(r, f);
       }
     }
     return absolved;
@@ -724,20 +730,33 @@ export class ChessEngine {
 
   /**
    * Guilty Chess: whether the guilty piece on a square will be absolved at the
-   * end of its side's next turn if it stays where it is. It was next to a bishop
-   * at the end of its side's last turn (`repenting`) and still is: the bishop
-   * hasn't moved away or been captured since. It still can't capture on that
-   * turn, only on the one after.
+   * end of its side's next turn if it stays next to the same bishop. It was next
+   * to a bishop at the end of its side's last turn (`repenting`) and still is:
+   * that bishop hasn't moved away or been captured since. A repenting bishop is
+   * always next to itself. It still can't capture on that turn, only on the one after.
    */
   isBeingAbsolved(rank, file) {
     const piece = this.board[rank][file];
-    return Boolean(piece?.guilty && piece.repenting && this.isNextToBishop(rank, file));
+    if (!piece?.guilty || !piece.repenting) return false;
+    if (piece.type === "bishop") return true;
+    const bishops = this.bishopsNextTo(rank, file);
+    if (piece.repenting === true) return bishops.length > 0;
+    const waitingBy = piece.repenting.split(" ");
+    return bishops.some((square) => waitingBy.includes(square));
   }
 
-  /** Whether the piece on a square is a bishop or has one, of either colour, next to it. */
-  isNextToBishop(rank, file) {
-    if (this.board[rank][file]?.type === "bishop") return true;
-    return DIRECTIONS.queen.some(([dr, df]) => this.getPiece(rank + dr, file + df)?.type === "bishop");
+  /**
+   * Guilty Chess: the squares of the bishops, of either colour, next to a
+   * square, such as ["c4", "e4"], including the square itself if it holds one.
+   */
+  bishopsNextTo(rank, file) {
+    const squares = [];
+    for (const [dr, df] of [[0, 0], ...DIRECTIONS.queen]) {
+      const r = rank + dr;
+      const f = file + df;
+      if (this.getPiece(r, f)?.type === "bishop") squares.push("abcdefgh"[f] + (8 - r));
+    }
+    return squares;
   }
 
   isSlidingPathClear(fromRank, fromFile, toRank, toFile) {

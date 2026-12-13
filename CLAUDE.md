@@ -68,7 +68,7 @@ Credits: `by: "Luna"` for a variant someone made up (Luna invents and plays vari
 `tests/harness.js`: `chess(variant)` or `chessFromPosition(fen, { variant, turn, castling, enPassant })`, then `.play("e4", …)` and `.assert…()`.
 
 - Give `chessFromPosition` both kings: material counts a king as 12, so the material checks refuse a position without one (except in Risky Chess).
-- In a FEN, `!` after a piece makes it guilty and `~` guilty and repenting (`"N!"`). `assertBoard` shows them the same way (`"wN~"`).
+- In a FEN, `!` after a piece makes it guilty and `~` guilty and repenting by any bishop next to it (`"N!"`). `assertBoard` shows them the same way (`"wN~"`).
 - `tests/guilty.test.js` has a `position({ e1: "K", a5: "b~" })` helper, so positions read as squares instead of hand-counted FEN strings.
 - Notation must be unambiguous: if two pieces of the same type could reach the square, name the one moving (`Bbd3`).
 - When adding tests for a rule, break the rule in the engine for a moment to check the tests fail, then restore it.
@@ -80,7 +80,8 @@ These were agreed with the user (and Luna), so keep them:
 - Any piece that captures becomes guilty, kings and pawns included. En passant counts, and a promoted pawn keeps its guilt.
 - A guilty piece can't capture or give check, and a king can stand next to it.
 - Bishops of **either colour** absolve. A bishop moving next to guilty pieces absolves them at once, and so does a pawn promoting to a bishop.
-- A guilty piece next to a bishop at the end of its side's turn is absolved at the end of its side's next turn, if it's still next to one. A bishop counts as next to itself, so a capturing bishop is clean after its side's next turn. A piece that's no longer next to a bishop stops repenting at once.
+- A guilty piece next to a bishop at the end of its side's turn is absolved at the end of its side's next turn, if it's still next to the same bishop. It can move to another square next to that bishop, but moving to a different bishop starts the wait again. Next to two bishops, staying next to either is enough. A bishop counts as next to itself, so a capturing bishop is clean after its side's next turn, wherever it goes. A piece that's no longer next to the bishop it's waiting by stops repenting at once.
+- A guilty bishop still absolves, both by moving next to guilty pieces and as the bishop they wait by.
 - A move that would absolve an enemy piece checking your own king is illegal.
 - With no bishop on the board and no pawn left to promote to one, guilty pieces don't count as mating material.
 - In the UI, a guilty piece sits on a red-and-white poker chip. It fades in (to full first, even when it's dimming straight away), dims while it's being absolved, fades out when absolved, and moves with its piece. When a guilty piece is captured, its chip goes at once and the capturer's fades in.
