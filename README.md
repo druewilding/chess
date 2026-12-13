@@ -38,7 +38,7 @@ The same as standard chess, until you get to promotion, at which point you can c
 
 ### Guilty Chess
 
-Like regular chess, except a piece that makes a capture becomes guilty, marked with a red-and-white chip. A guilty piece can't capture anything, so it can't give check either, but it still moves as usual. Bishops absolve guilty pieces of either colour: moving a bishop next to them absolves them at once; if a guilty piece moves next to a bishop, it will be absolved if it stays there throughout its side's next turn. (Its chip dims while it waits.) A bishop that captures clears its own conscience the same way, after its side's next turn. A king can legally move into the path of an opposing guilty piece, but absolving the piece will cause a check. Inspired by [Bardelo Bardalini's Remorse Chess](https://www.instagram.com/reels/DfyHL-VRv8s/), with rules worked out with Luna.
+Like regular chess, except a piece that makes a capture becomes guilty, marked with a red-and-white chip. A guilty piece can't capture anything, so it can't give check either, but it still moves as usual. Bishops absolve guilty pieces of either colour: moving a bishop next to them absolves them at once; if a guilty piece moves next to a bishop, it will be absolved if it stays next to the same bishop throughout its side's next turn. (Its chip dims while it waits.) A bishop that captures clears its own conscience the same way, after its side's next turn. A king can legally move into the path of an opposing guilty piece, but absolving the piece will cause a check. Inspired by [Bardelo Bardalini's Remorse Chess](https://www.instagram.com/reels/DfyHL-VRv8s/), with rules worked out with Luna.
 
 ![Guilty Chess](assets/images/guilty-chess.webp)
 

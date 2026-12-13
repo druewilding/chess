@@ -624,7 +624,7 @@ export function chessFromPosition(fen, opts = {}) {
         f += parseInt(ch);
         continue;
       }
-      // Guilty Chess: "!" after a piece makes it guilty, "~" guilty with a bishop absolving it
+      // Guilty Chess: "!" after a piece makes it guilty, "~" guilty with any bishop next to it absolving it
       if (ch === "!" || ch === "~") {
         const piece = board[r][f - 1];
         if (!piece) throw new Error(`'${ch}' must follow a piece`);

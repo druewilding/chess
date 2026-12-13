@@ -5,7 +5,7 @@ import { chess, chessFromPosition } from "./harness.js";
 
 /**
  * A board for chessFromPosition from the pieces on it, so positions read as
- * squares: { e1: "K", a5: "b~" } (FEN letters, "!" guilty, "~" guilty and repenting).
+ * squares: { e1: "K", a5: "b~" } (FEN letters, "!" guilty, "~" guilty and repenting by any bishop next to it).
  */
 function position(pieces) {
   return [8, 7, 6, 5, 4, 3, 2, 1]
@@ -254,6 +254,48 @@ describe("Guilty Chess", () => {
     })
       .play("Nxd4", "Kg8", "Nf5")
       .assertBoard({ f5: "wN!" });
+  });
+
+  it("absolves a piece that moves to another square next to the same bishop", () => {
+    chessFromPosition(position({ h8: "k", d5: "b", b4: "R!", a1: "K" }), { variant: "guilty" })
+      .play("Rc4")
+      .assertBoard({ c4: "wR~" })
+      .play("Kh7", "Rc6") // still next to the bishop on d5
+      .assertInnocent("c6");
+  });
+
+  it("starts again when a piece moves from one bishop to another", () => {
+    const game = chessFromPosition(position({ h8: "k", d5: "b", d2: "b", b4: "R!", a1: "K" }), { variant: "guilty" })
+      .play("Rc4") // next to the bishop on d5
+      .assertBoard({ c4: "wR~" })
+      .play("Kh7", "Rc3") // next to the bishop on d2 instead
+      .assertBoard({ c3: "wR~" });
+    expect(game.engine.board[5][2].repenting).toBe("d2"); // c3
+    game.play("Kh8").assertGuilty("c3").play("Kb1").assertInnocent("c3");
+  });
+
+  it("absolves a piece that leaves one of two bishops but stays next to the other", () => {
+    chessFromPosition(position({ h8: "k", d5: "b", d3: "b", b4: "R!", a1: "K" }), { variant: "guilty" })
+      .play("Rc4") // next to both bishops
+      .assertBoard({ c4: "wR~" })
+      .play("Kh7", "Rc2") // still next to the bishop on d3
+      .assertInnocent("c2");
+  });
+
+  it("absolves a bishop that captures at the end of its side's next turn, even if it moves", () => {
+    chessFromPosition("k......./......../.......p/......n./......../......../...B..../.......K", {
+      variant: "guilty",
+    })
+      .play("Bxg5")
+      .assertBoard({ g5: "wB~" })
+      .play("Ka7", "Bf4")
+      .assertInnocent("f4");
+  });
+
+  it("still absolves a piece saved as repenting before it was kept which bishop", () => {
+    const game = chessFromPosition(position({ h8: "k", d5: "b", c4: "R~", a1: "K" }), { variant: "guilty" });
+    expect(game.engine.board[4][2].repenting).toBe(true); // c4, as an old saved game has it
+    game.play("Rc6").assertInnocent("c6");
   });
 
   it("absolves a bishop that captures at the end of its side's next turn", () => {
