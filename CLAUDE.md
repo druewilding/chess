@@ -10,15 +10,15 @@ The architecture, the rules of every variant and the known gotchas are in the co
 
 Load Node first: `eval "$(fnm env)"`.
 
-| Command                         | What it does                                                                                     |
-| ------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `npm run dev`                   | Serves the site on http://localhost:6772, using the `js/firebase-config.js` that's already there |
-| `npm test`                      | The Vitest unit tests (fast; run these all the time)                                             |
-| `npm run lint:check`            | ESLint                                                                                           |
-| `npm run format:check`          | Prettier (`npm run format` fixes it)                                                             |
-| `npm run package:lint`          | Checks `package.json`                                                                            |
-| `npm run test:browser`          | The Playwright tests: two real browsers playing through Firebase (slow, about 2 minutes)         |
-| `npm run screenshots -- <name>` | Retakes the variant screenshots and icons (see `.claude/skills/screenshots/SKILL.md`)            |
+| Command                         | What it does                                                                                       |
+| ------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `npm run dev`                   | Serves the site on http://localhost:6772, using the `js/firebase-config.js` that's already there   |
+| `npm test`                      | The Vitest unit tests (fast; run these all the time)                                               |
+| `npm run lint:check`            | ESLint                                                                                             |
+| `npm run format:check`          | Prettier (`npm run format` fixes it)                                                               |
+| `npm run package:lint`          | Checks `package.json`                                                                              |
+| `npm run test:browser`          | The Playwright tests: two real browsers playing through Firebase (slow, about 2 minutes)           |
+| `npm run screenshots -- <name>` | Retakes the variant screenshots, icons and share image (see `.claude/skills/screenshots/SKILL.md`) |
 
 Before calling anything done, run `npm test`, `lint:check`, `format:check` and `package:lint`. GitHub Actions runs the same four on every pull request. The browser tests don't run in Actions (too slow), so run them yourself when a change touches `game.html`, the UI or multiplayer.
 
@@ -51,7 +51,7 @@ To test offline, cache the site, then stop the server (`lsof -ti :<port> -sTCP:L
 1. An entry in `VARIANTS` in `js/variants.js`. Its `id` becomes the engine flag (`new ChessEngine({ id: true })`), and the home page, game page, harness, saving and the shared tests in `tests/variants.test.js` all pick it up from there.
 2. The rule in `js/chess-engine.js` behind that flag, listed in the comment at the top of the file. A rule about what can capture what goes in `landing()`, which every piece's moves use. If it changes what attacks a square, change `doesPieceAttack()` to match, or check and checkmate will disagree with the moves.
 3. Its own test file, `tests/<id>.test.js`.
-4. A screenshot and an icon, with the screenshots skill.
+4. A screenshot and an icon, with the screenshots skill, and the share image retaken (it lists every variant).
 5. The README's variant section and the copilot instructions.
 
 Credits: `by: "Luna"` for a variant someone made up (Luna invents and plays variants), or `inspiredBy: { name, url }` for one built on someone else's idea. The "inspired by" badge links to the idea in the rules, but not in the variant list, where it sits inside a form label.
