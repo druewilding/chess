@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.3.0](https://github.com/druewilding/chess/compare/v1.2.0...v1.3.0) (2026-12-23)
+
+
+### Features
+
+* Share finished games, and list your past games ([#68](https://github.com/druewilding/chess/issues/68)) ([626417a](https://github.com/druewilding/chess/commit/626417ad3e23041ad2ded137da04cabc5caa6060))
+
+
+### Chores
+
+* **deps:** Bump firebase-admin from 14.6.0 to 14.7.0 in /functions ([#66](https://github.com/druewilding/chess/issues/66)) ([9182164](https://github.com/druewilding/chess/commit/918216485d858985a5db76262dbcace225266cb2))
+* **deps:** Bump firebase-functions from 7.4.0 to 7.4.1 in /functions ([#67](https://github.com/druewilding/chess/issues/67)) ([ac685c9](https://github.com/druewilding/chess/commit/ac685c900aa864a84ed9059c6bfca75af1118637))
+* Update @playwright/test to 1.66.1 ([#69](https://github.com/druewilding/chess/issues/69)) ([54fc39a](https://github.com/druewilding/chess/commit/54fc39af7174cc0990d5240d22bef04950780b6b))
+* Update dependencies ([#65](https://github.com/druewilding/chess/issues/65)) ([c2b69f9](https://github.com/druewilding/chess/commit/c2b69f932a51110a452521f8e30034616edd10b9))
+
 ## [1.2.0](https://github.com/druewilding/chess/compare/v1.1.0...v1.2.0) (2026-12-13)
 
 
