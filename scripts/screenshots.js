@@ -6,10 +6,14 @@
 //   pages alike
 // - an icon per variant (assets/images/icons): a 3×3 corner of a board showing
 //   one move, for the list of variants on the home page
+// - the share image (assets/images/og-image.jpg), the picture a link to the site
+//   shows in chats and on social media: scripts/og-image.html, made from the
+//   screenshots and icons, so it's taken last
 //
 //   npm run screenshots              # all of them
 //   npm run screenshots -- risky     # just the ones whose file name contains "risky"
 //   npm run screenshots -- icons     # just the icons
+//   npm run screenshots -- og        # just the share image
 //
 // Each shot opens a bot game on a local server, sets up a position on the engine
 // (window.engine and window.ui are exposed on localhost), selects a piece so its
@@ -300,6 +304,31 @@ async function toWebp(page, png) {
   return Buffer.from(dataUrl.split(",")[1], "base64");
 }
 
+// The share image: 1200×630 is the size Facebook, LinkedIn, Slack and the rest
+// expect. JPEG, since not every site shows WebP, and it needn't be transparent.
+const OG_IMAGE = "og-image.jpg";
+const OG_SIZE = { width: 1200, height: 630 };
+
+async function takeOgImage(browser) {
+  const page = await browser.newPage({ viewport: OG_SIZE, colorScheme: "dark" });
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+
+  await page.goto(`${BASE}/scripts/og-image.html`);
+  await page.waitForSelector("body[data-ready]");
+  const styled = await page.evaluate(() =>
+    getComputedStyle(document.documentElement).getPropertyValue("--klods-color-accent").trim()
+  );
+  if (!styled) throw new Error(`${OG_IMAGE}: klods-css didn't load from the CDN, so the page is unstyled`);
+
+  const path = `assets/images/${OG_IMAGE}`;
+  await writeFile(path, await page.screenshot({ type: "jpeg", quality: 88 }));
+  await page.close();
+
+  if (errors.length) throw new Error(`${OG_IMAGE}: page errors: ${errors.join(", ")}`);
+  console.log(`✓ ${path}`);
+}
+
 async function waitForServer() {
   for (let i = 0; i < 50; i++) {
     try {
@@ -314,7 +343,8 @@ async function waitForServer() {
 
 const filter = process.argv[2];
 const shots = filter ? SHOTS.filter((shot) => shot.file.includes(filter)) : SHOTS;
-if (shots.length === 0) {
+const ogImage = !filter || OG_IMAGE.includes(filter);
+if (shots.length === 0 && !ogImage) {
   console.error(`No screenshots match "${filter}"`);
   process.exit(1);
 }
@@ -325,6 +355,7 @@ try {
   const browser = await chromium.launch();
   try {
     for (const shot of shots) await takeShot(browser, shot);
+    if (ogImage) await takeOgImage(browser);
   } finally {
     await browser.close();
   }

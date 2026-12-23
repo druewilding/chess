@@ -37,6 +37,7 @@ const PRECACHE = [
   "assets/images/dark-chess.webp",
   "assets/images/guilty-chess.webp",
   "assets/images/ice-skate-chess.webp",
+  "assets/images/og-image.jpg",
   "assets/images/risky-chess.webp",
   "assets/images/superchess.webp",
   "assets/images/icons/angry.webp",

@@ -1,0 +1,144 @@
+<!doctype html>
+<!--
+  The share image (assets/images/og-image.jpg), the picture a link to the site
+  shows in chats and on social media. `npm run screenshots -- og` opens this page
+  at 1200×630 and saves it. It isn't deployed: only the image is.
+
+  The board and icons are the real screenshots in assets/images, and the
+  variants come from js/variants.js, so retake the screenshots first if they've
+  changed.
+-->
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Share image</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/klods-css@2/dist/klods.min.css" />
+    <link rel="stylesheet" href="../css/style.css" />
+    <style>
+      html,
+      body {
+        margin: 0;
+        width: 1200px;
+        height: 630px;
+        overflow: hidden;
+      }
+
+      .card {
+        box-sizing: border-box;
+        width: 1200px;
+        height: 630px;
+        padding: 56px 40px 56px 64px;
+        display: grid;
+        grid-template-columns: 1fr 560px;
+        align-items: center;
+        gap: 24px;
+        background:
+          radial-gradient(
+            circle at 78% 50%,
+            color-mix(in srgb, var(--klods-color-accent) 22%, transparent),
+            transparent 60%
+          ),
+          var(--klods-color-bg);
+        color: var(--klods-color-fg);
+      }
+
+      .text {
+        display: grid;
+        gap: 28px;
+      }
+
+      .name {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        margin: 0;
+        font-size: 60px;
+        line-height: 1.05;
+        white-space: nowrap;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+      }
+
+      .name img {
+        width: 68px;
+        height: 68px;
+      }
+
+      .tagline {
+        margin: 0;
+        font-size: 28px;
+        line-height: 1.35;
+        color: var(--klods-color-fg-muted, var(--klods-color-fg));
+      }
+
+      .variants {
+        display: grid;
+        grid-template-columns: repeat(2, auto);
+        justify-content: start;
+        gap: 14px 28px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .variants li {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-size: 22px;
+        font-weight: 600;
+      }
+
+      .variants img {
+        width: 44px;
+        height: 44px;
+        border-radius: 6px;
+        outline: 2px solid var(--variant);
+        outline-offset: 2px;
+      }
+
+      .url {
+        margin: 0;
+        font-size: 22px;
+        font-weight: 600;
+        color: var(--klods-color-accent);
+      }
+
+      .board {
+        width: 560px;
+        height: 560px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <div class="text">
+        <h1 class="name">
+          <img src="../assets/pieces/white/knight.webp" alt="" />
+          Chess variants
+        </h1>
+        <p class="tagline">Play a friend online or the bot, with Chess960 for every variant.</p>
+        <ul id="variants" class="variants"></ul>
+        <p class="url">druewilding.com/chess</p>
+      </div>
+      <img class="board" src="../assets/images/superchess.webp" alt="" />
+    </div>
+
+    <script type="module">
+      import { applyVariantColour, VARIANTS } from "../js/variants.js";
+
+      const list = document.getElementById("variants");
+      for (const variant of VARIANTS) {
+        const item = document.createElement("li");
+        applyVariantColour(item, variant);
+        const icon = document.createElement("img");
+        icon.src = `../${variant.icon}`;
+        icon.alt = "";
+        item.append(icon, variant.name);
+        list.append(item);
+      }
+      await Promise.all([...document.images].map((image) => image.decode()));
+      document.body.dataset.ready = "true";
+    </script>
+  </body>
+</html>
