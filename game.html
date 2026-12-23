@@ -44,6 +44,7 @@
           <div class="game-controls">
             <button id="btn-flip" class="klods-button" type="button">Flip board</button>
             <button id="btn-draw" class="klods-button" type="button">Offer draw</button>
+            <button id="btn-share" class="klods-button" type="button" hidden>Share game</button>
             <button id="btn-resign" class="klods-button klods-button--danger game-controls__resign" type="button">
               Resign
             </button>
@@ -134,6 +135,7 @@
           <p id="game-over-reason"></p>
           <div class="game-over-actions">
             <button id="btn-review-game" class="klods-button" type="button">Review game</button>
+            <button id="btn-share-game-over" class="klods-button" type="button">Share game</button>
             <a id="btn-new-game" href="index.html" class="klods-button klods-button--primary">New game</a>
           </div>
         </div>
@@ -144,6 +146,7 @@
       import { ChessEngine } from "./js/chess-engine.js";
       import { ChessUI } from "./js/chess-ui.js";
       import { askToConfirm } from "./js/confirm.js";
+      import { REPLAY_PREFIX, decodeReplay, replayLink } from "./js/replay.js";
       import {
         CHESS960_RULES,
         VARIANTS,
@@ -197,6 +200,10 @@
       const isBotMode = gameId.startsWith("bot:");
       const botGameCode = isBotMode ? gameId.split(":")[3] : undefined;
       const botStorageKey = botGameCode ? "chess-bot-" + botGameCode : null;
+
+      // Replay mode: hash looks like #replay:dark:-:e2e4e7e5…:white-resigned, a finished
+      // game someone shared (see js/replay.js). Anyone can watch it; nobody can move.
+      const isReplay = gameId.startsWith(REPLAY_PREFIX);
 
       function loadBotGame() {
         if (!botStorageKey) return null;
@@ -430,7 +437,11 @@
         labelEl.textContent = label;
         labelEl.href = `./?variant=${gameVariant}`;
         document.getElementById("btn-new-game").href = `./?variant=${gameVariant}`;
-        document.getElementById("game-crumb").textContent = isBotMode ? "Against the bot" : "Against a friend";
+        document.getElementById("game-crumb").textContent = isReplay
+          ? "Replay"
+          : isBotMode
+            ? "Against the bot"
+            : "Against a friend";
 
         // One span, so the badge stays beside the title in the summary's row
         const rulesTitle = document.createElement("span");
@@ -706,7 +717,54 @@
         if (engine.gameOver) showGameOver();
       }
 
+      function initReplay() {
+        // The board starts from white's side; flipping it swaps the players' bars too
+        myColor = "white";
+        try {
+          gameVariant = decodeReplay(engine, gameId.slice(REPLAY_PREFIX.length));
+        } catch (err) {
+          console.error(err.message, err.detail);
+          const statusEl = document.getElementById("game-status");
+          statusEl.textContent = err.message;
+          statusEl.className = "klods-status klods-status--danger";
+          return;
+        }
+
+        if ("serviceWorker" in navigator) {
+          navigator.serviceWorker.register("./sw.js").catch(() => {});
+        }
+
+        updateVariantDisplay();
+        ui = new ChessUI(document.getElementById("chess-board"), engine, {
+          flipped: false,
+          interactive: false,
+          onMove: () => {},
+          confirmMove: true,
+          dark: engine.dark,
+          playerColor: myColor,
+        });
+        // The game's over, so Dark Chess shows everything
+        if (engine.dark) ui.darkRevealed = true;
+
+        syncSnapshots(); // builds a snapshot for every move
+        document.getElementById("btn-resign").hidden = true;
+        document.getElementById("btn-draw").hidden = true;
+        updateLabels();
+
+        // Start at the beginning, to step through the game
+        if (positionSnapshots.length > 1) {
+          goToPosition(0);
+        } else {
+          exitReview();
+        }
+      }
+
       async function initGame() {
+        if (isReplay) {
+          initReplay();
+          return;
+        }
+
         if (isBotMode) {
           const [, variant, playerColor] = gameId.split(":"); // the 4th part is botGameCode
           initBotGame(variant, playerColor);
@@ -961,6 +1019,14 @@
           updateGameOverButtons();
           return;
         }
+        if (engine.gameOver && isReplay) {
+          const reason = engine.resultReason ? ` by ${engine.resultReason}` : "";
+          statusEl.textContent =
+            engine.result === "draw" ? `Draw${reason}` : `${capitalise(engine.result)} won${reason}`;
+          statusEl.className = "klods-status";
+          updateGameOverButtons();
+          return;
+        }
         if (engine.gameOver) {
           // Keep the result in view after the game over overlay is closed
           if (engine.result === "draw") {
@@ -999,11 +1065,48 @@
         if (!resignBtn || !drawBtn) return;
         resignBtn.disabled = isGameOver();
         drawBtn.disabled = isGameOver();
+        document.getElementById("btn-share").hidden = !isGameOver();
+      }
+
+      function capitalise(text) {
+        return text[0].toUpperCase() + text.slice(1);
+      }
+
+      // A link to watch this game, once it's over: shared with the device's share
+      // sheet where there is one, or copied
+      async function shareGame(button) {
+        const live = new ChessEngine();
+        live.deserialize(positionSnapshots[positionSnapshots.length - 1]);
+        const url = replayLink(live, gameVariant, window.location.href);
+        if (navigator.share) {
+          try {
+            await navigator.share({ title: `${getVariantName()} game`, url });
+            return;
+          } catch (err) {
+            if (err.name === "AbortError") return; // closed the share sheet
+          }
+        }
+        try {
+          await navigator.clipboard.writeText(url);
+        } catch {
+          window.prompt("Copy this link to the game:", url);
+          return;
+        }
+        const label = button.textContent;
+        button.textContent = "Link copied";
+        setTimeout(() => {
+          button.textContent = label;
+        }, 2000);
       }
 
       function updateLabels() {
         const playerLabel = document.getElementById("player-label");
         const opponentLabel = document.getElementById("opponent-label");
+        if (isReplay) {
+          playerLabel.textContent = capitalise(myColor);
+          opponentLabel.textContent = myColor === "white" ? "Black" : "White";
+          return;
+        }
         playerLabel.textContent = `You (${myColor})`;
         opponentLabel.textContent = isBotMode
           ? `Bot (${myColor === "white" ? "black" : "white"})`
@@ -1302,7 +1405,18 @@
 
       document.getElementById("btn-flip").addEventListener("click", () => {
         ui.setFlipped(!ui.flipped);
+        if (isReplay) {
+          // Nobody's "you" in a replay, so the bars follow the board
+          myColor = ui.flipped ? "black" : "white";
+          updateLabels();
+          updateCaptured();
+        }
       });
+
+      for (const id of ["btn-share", "btn-share-game-over"]) {
+        const button = document.getElementById(id);
+        button.addEventListener("click", () => shareGame(button));
+      }
 
       // Confirm move
       document.getElementById("btn-confirm-move").addEventListener("click", () => {

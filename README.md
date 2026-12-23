@@ -55,6 +55,7 @@ All variants have a **Chess960** (Fischer Random) mode, where the back rank piec
 - Push notifications for your opponent's move
 - Works offline: the home page and bot games, once you've visited the site (playing a friend needs a connection)
 - Snapshot replay — step through any move in the game history
+- Share a finished game — "Share game" makes a link anyone can open to step through it, bot games included
 - Your games — the home page lists your games in progress, with whose move it is
 - Bot games are saved in the browser, so you can carry on where you left off
 - Auto, light and dark themes — Auto follows your system setting
@@ -75,6 +76,7 @@ All variants have a **Chess960** (Fischer Random) mode, where the back rank piec
 | `js/chess-engine.js` | Rules engine — move generation, legality, check/checkmate                   |
 | `js/chess-ui.js`     | Board rendering — piece display, selection, animation                       |
 | `js/game-manager.js` | Firebase — game creation, real-time sync, draw offers                       |
+| `js/replay.js`       | Links to finished games, for sharing them                                   |
 | `css/style.css`      | Site styles, on top of [klods-css](https://www.npmjs.com/package/klods-css) |
 | `functions/index.js` | Cloud Function — FCM push notifications                                     |
 
@@ -106,6 +108,7 @@ npm run test:watch  # watch mode
 | `tests/risky.test.js`      | No check/pin rules, king capture, point scoring, castling through check, notation |
 | `tests/guilty.test.js`     | Becoming guilty, what a guilty piece can't do, absolving by bishops               |
 | `tests/variants.test.js`   | The variant list, and checks every variant gets (opening, saving, Chess960)       |
+| `tests/replay.test.js`     | Links to finished games: endings, promotions, Chess960 castling, broken links     |
 
 Replay tests in `tests/replays/` drive the engine through full recorded games and verify capture accounting at every move.
 

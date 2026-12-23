@@ -25,6 +25,7 @@ const PRECACHE = [
   "js/confirm.js",
   "js/firebase-config.js",
   "js/game-manager.js",
+  "js/replay.js",
   "js/theme.js",
   "js/variants.js",
   "assets/favicon.svg",
