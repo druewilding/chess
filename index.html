@@ -35,7 +35,7 @@
   <body>
     <div class="page">
       <header class="site-header">
-        <a class="site-name" href="index.html">
+        <a class="site-name" href="./">
           <!-- One knight for each theme: CSS shows the one that suits -->
           <img class="for-light" src="assets/pieces/black/knight.webp" alt="" />
           <img class="for-dark" src="assets/pieces/white/knight.webp" alt="" />
@@ -164,7 +164,7 @@
       <footer class="site-footer">
         <p class="site-footer__credit">
           Made by <a class="klods-link" href="https://www.druewilding.com/">Drue Wilding</a> ·
-          <a class="klods-link" href="past-games.html">Past games</a>
+          <a class="klods-link" href="past-games">Past games</a>
         </p>
         <div class="site-footer__theme">
           <p id="theme-label" class="klods-label">Theme</p>
@@ -198,9 +198,9 @@
         variantName,
       } from "./js/variants.js";
 
-      // If the user arrives at index.html with a game hash, forward to game.html
+      // If the user arrives at the home page with a game hash, forward to the game page (game#…)
       if (window.location.hash && window.location.hash.length > 1) {
-        window.location.href = "game.html" + window.location.hash;
+        window.location.href = "game" + window.location.hash;
       }
 
       const engine = new ChessEngine();
@@ -364,7 +364,7 @@
         if (opponent === "bot") {
           // The code at the end lets the game page save the game, so you can come back to it
           const code = crypto.randomUUID().slice(0, 8);
-          window.location.href = `game.html#bot:${key}:${color}:${code}`;
+          window.location.href = `game#bot:${key}:${color}:${code}`;
           return;
         }
 
@@ -378,7 +378,7 @@
 
           localStorage.setItem("chess-color-" + gameId, color);
           localStorage.setItem("chess-creator-" + gameId, "1");
-          window.location.href = "game.html#" + gameId;
+          window.location.href = "game#" + gameId;
         } catch (err) {
           startButton.disabled = false;
           showError("Failed to create game: " + err.message);
@@ -399,7 +399,7 @@
           // You get whichever colour is free, which isn't always black
           const colour = await games.joinGame(gameId);
           localStorage.setItem("chess-color-" + gameId, colour);
-          window.location.href = "game.html#" + gameId;
+          window.location.href = "game#" + gameId;
         } catch (err) {
           showError(err.message);
         }
@@ -443,7 +443,7 @@
           }
           const yourMove = state.turn === colour;
           rows.push({
-            href: `game.html#bot:${variant}:${colour}:${storageKey.slice("chess-bot-".length)}`,
+            href: `game#bot:${variant}:${colour}:${storageKey.slice("chess-bot-".length)}`,
             key: variant,
             detail: `Playing as ${colour} against the bot`,
             status: yourMove ? "Your turn" : "Bot's turn",
@@ -494,7 +494,7 @@
           if (data.status === "waiting") status = "Waiting for them to join";
           else if (yourMove) status = "Your turn";
           rows.push({
-            href: `game.html#${id}`,
+            href: `game#${id}`,
             key: data.variant,
             detail: `Playing as ${colour} · ${id}`,
             status,

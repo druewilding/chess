@@ -34,7 +34,7 @@ They play real games on the Firebase project in `.env`. `TwoPlayerGame.close()` 
 
 `sw.js` saves the site for offline use, network first: online, everything comes fresh (so a release shows at once); offline, the saved copy is used. It saves its `PRECACHE` list when it installs, and `tests/sw.test.js` fails if a file in `css/`, `js/` or `assets/` is missing from it, so **add new files to `PRECACHE`**. A new page (`index.html`, `game.html`, `past-games.html`) also goes in `PRECACHE`, in `tests/sw.test.js`'s lists, and in the `cp` in `.github/workflows/deploy-please.yml`, or it isn't deployed. Firebase requests aren't touched: offline, the home page and bot games work, and playing a friend doesn't.
 
-`serve.json` turns off `serve`'s clean URLs, so locally `game.html` is `game.html`, as on GitHub Pages. Its redirects (`game.html` → `/game`) broke offline loading, because browsers remember them. It still answers `/game` and `/index`, for browsers that remembered the old redirects.
+`serve.json` turns off `serve`'s clean URLs, so locally `game.html` is `game.html`, as on GitHub Pages. Its redirects (`game.html` → `/game`) broke offline loading, because browsers remember them. It answers `/game` and `/past-games` too, as GitHub Pages does: the links use them (`game#…`, and `./` for the home page). `/index` is for browsers that remembered the old redirects. Offline, the service worker answers a link without `.html` with the saved `.html` page.
 
 To test offline, cache the site, then stop the server (`lsof -ti :<port> -sTCP:LISTEN | xargs kill`; stopping `npx` leaves `serve` running). Playwright's `setOffline` doesn't stop the service worker's own requests, so it isn't a real test.
 
