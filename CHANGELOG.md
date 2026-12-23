@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.0](https://github.com/druewilding/chess/compare/v1.3.0...v1.4.0) (2026-12-23)
+
+
+### Features
+
+* Add share previews for links to the site ([#71](https://github.com/druewilding/chess/issues/71)) ([44a818f](https://github.com/druewilding/chess/commit/44a818f97f87aea47de9665ea75373ff2fe6b7fb))
+
 ## [1.3.0](https://github.com/druewilding/chess/compare/v1.2.0...v1.3.0) (2026-12-23)
 
 
