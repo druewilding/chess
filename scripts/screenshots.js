@@ -226,7 +226,7 @@ async function takeShot(browser, shot) {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
 
-  await page.goto(`${BASE}/game.html#bot:${shot.variant}:white`);
+  await page.goto(`${BASE}/game#bot:${shot.variant}:white`);
   await page.waitForSelector("#chess-board .square");
   await page.waitForFunction(() => document.getElementById("game-status").textContent.includes("Your turn"));
   // klods-css comes from a CDN: without it the board is unstyled, with page text around it

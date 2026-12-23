@@ -16,7 +16,7 @@
       property="og:description"
       content="Ice Skate, Angry, Risky, Dark, Superchess and Guilty Chess: play a friend online or the bot, with Chess960 for every variant."
     />
-    <meta property="og:url" content="https://www.druewilding.com/chess/past-games.html" />
+    <meta property="og:url" content="https://www.druewilding.com/chess/past-games" />
     <meta property="og:image" content="https://www.druewilding.com/chess/assets/images/og-image.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
@@ -35,7 +35,7 @@
   <body>
     <div class="page">
       <header class="site-header">
-        <a class="site-name" href="index.html">
+        <a class="site-name" href="./">
           <!-- One knight for each theme: CSS shows the one that suits -->
           <img class="for-light" src="assets/pieces/black/knight.webp" alt="" />
           <img class="for-dark" src="assets/pieces/white/knight.webp" alt="" />
@@ -55,7 +55,7 @@
           <h2 id="past-games-title" class="visually-hidden">Finished games</h2>
           <ul id="past-games-list" class="klods-list klods-list--flush"></ul>
           <p id="past-games-empty" class="past-games__empty" hidden>
-            No finished games yet. <a class="klods-link" href="index.html">Start one</a>.
+            No finished games yet. <a class="klods-link" href="./">Start one</a>.
           </p>
         </section>
       </main>
@@ -63,7 +63,7 @@
       <footer class="site-footer">
         <p class="site-footer__credit">
           Made by <a class="klods-link" href="https://www.druewilding.com/">Drue Wilding</a> ·
-          <a class="klods-link" href="index.html">New game</a>
+          <a class="klods-link" href="./">New game</a>
         </p>
         <div class="site-footer__theme">
           <p id="theme-label" class="klods-label">Theme</p>
@@ -121,7 +121,7 @@
 
             const link = document.createElement("a");
             link.className = "klods-list__link";
-            link.href = `game.html#${REPLAY_PREFIX}${game.replay}`;
+            link.href = `game#${REPLAY_PREFIX}${game.replay}`;
 
             const lead = document.createElement("span");
             lead.className = "klods-list__lead";

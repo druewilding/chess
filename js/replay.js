@@ -2,7 +2,7 @@
 // without the database, and bot games (which only live in one browser) can be
 // shared too:
 //
-//   game.html#replay:<variant key>:<back rank>:<moves>:<ending>
+//   game#replay:<variant key>:<back rank>:<moves>:<ending>
 //
 // - variant key: as in js/variants.js, e.g. "guilty" or "risky-960"
 // - back rank: white's back rank for Chess960, e.g. "RKNBBQNR", or "-"
@@ -16,7 +16,7 @@
 // Chess960 a king moving onto its own rook can be castling or a friendly capture.
 //
 // Those links are long, so "Share game" saves the game in Firebase too, under a
-// short code made from it, and shares that instead: game.html#watch:<code>. The
+// short code made from it, and shares that instead: game#watch:<code>. The
 // long link is the fallback when Firebase can't be reached, and past games use
 // it, so they work offline.
 

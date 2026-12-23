@@ -11,7 +11,7 @@ import { expect, test } from "@playwright/test";
 import { TwoPlayerGame } from "./harness.js";
 
 const BASE = "http://localhost:3847";
-const WATCH_LINK = /\/game\.html#watch:[a-hjkmnp-z2-9]{8}$/;
+const WATCH_LINK = /\/game#watch:[a-hjkmnp-z2-9]{8}$/;
 
 /** Press "Share game" and return the link the share dialog makes. */
 async function shareLink(page) {
@@ -102,7 +102,7 @@ test.describe("Sharing a game with a friend", () => {
       ["black", "Won by checkmate"],
     ]) {
       const page = game.pages[colour];
-      await page.goto(`${BASE}/past-games.html`);
+      await page.goto(`${BASE}/past-games`);
       const row = page.locator("#past-games-list li").first();
       await expect(row).toContainText("Guilty Chess");
       await expect(row).toContainText(`Against a friend, as ${colour}`);
@@ -122,7 +122,7 @@ test.describe("Sharing a game against the bot", () => {
     const viewer = await browser.newContext();
     try {
       const page = await player.newPage();
-      await page.goto(`${BASE}/game.html#bot:guilty:white:sharetest`);
+      await page.goto(`${BASE}/game#bot:guilty:white:sharetest`);
       await expect(page.locator("#game-status")).toHaveText("Your turn");
       await page.click("#btn-resign");
       await page.click("#confirm-dialog-ok");

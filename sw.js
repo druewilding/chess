@@ -112,11 +112,14 @@ async function networkFirst(request) {
     if (response.ok || response.type === "opaque") cache.put(request, await plain(response.clone()));
     return response;
   } catch (error) {
-    // Offline: the saved copy, ignoring ?variant=… and the like, or the home
-    // page for a page that was never saved
+    // Offline: the saved copy, ignoring ?variant=… and the like, or the saved
+    // .html page for a link without it (/past-games), or the home page for a
+    // page that was never saved
+    const navigate = request.mode === "navigate";
     const saved =
       (await cache.match(request, { ignoreSearch: true })) ??
-      (request.mode === "navigate" ? await cache.match("index.html") : undefined);
+      (navigate ? await cache.match(`${new URL(request.url).pathname}.html`) : undefined) ??
+      (navigate ? await cache.match("index.html") : undefined);
     if (saved) return saved;
     throw error;
   }

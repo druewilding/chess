@@ -133,7 +133,7 @@ export class TwoPlayerGame {
       const ctx1 = await browser.newContext();
       contexts.push(ctx1);
       const p1 = await ctx1.newPage();
-      await p1.goto(`${BASE}/index.html`);
+      await p1.goto(`${BASE}/`);
       // Read now, while the page is sure to be working, for deleting the game later
       ({ databaseURL } = await p1.evaluate(() => import("./js/firebase-config.js").then((module) => module.default)));
 
@@ -153,7 +153,7 @@ export class TwoPlayerGame {
       await p1.locator(`#color-${creatorColor}`).check({ force: true });
       await p1.click("#btn-start");
 
-      // Wait for navigation to game.html (serve may strip the .html extension)
+      // Wait for navigation to the game page
       await p1.waitForURL(/game(\.html)?#/);
 
       // Wait for the waiting overlay to appear (has the game code)
@@ -164,7 +164,7 @@ export class TwoPlayerGame {
       const ctx2 = await browser.newContext();
       contexts.push(ctx2);
       const p2 = await ctx2.newPage();
-      await p2.goto(`${BASE}/game.html#${gameCode}`);
+      await p2.goto(`${BASE}/game#${gameCode}`);
 
       // Wait for both pages to be active (waiting overlay hidden on p1)
       await p1.waitForFunction(() => document.getElementById("waiting-overlay").hidden, { timeout: 15_000 });

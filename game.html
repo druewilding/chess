@@ -16,7 +16,7 @@
       property="og:description"
       content="Ice Skate, Angry, Risky, Dark, Superchess and Guilty Chess: play a friend online or the bot, with Chess960 for every variant."
     />
-    <meta property="og:url" content="https://www.druewilding.com/chess/game.html" />
+    <meta property="og:url" content="https://www.druewilding.com/chess/game" />
     <meta property="og:image" content="https://www.druewilding.com/chess/assets/images/og-image.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
@@ -38,10 +38,10 @@
         <nav aria-label="Breadcrumb">
           <ol class="klods-breadcrumb__list">
             <li class="klods-breadcrumb__item">
-              <a class="klods-breadcrumb__link" href="index.html">Chess<span class="wide-only"> variants</span></a>
+              <a class="klods-breadcrumb__link" href="./">Chess<span class="wide-only"> variants</span></a>
             </li>
             <li class="klods-breadcrumb__item">
-              <a class="klods-breadcrumb__link" id="variant-label" href="index.html"></a>
+              <a class="klods-breadcrumb__link" id="variant-label" href="./"></a>
             </li>
             <li class="klods-breadcrumb__item" aria-current="page" id="game-crumb"></li>
           </ol>
@@ -112,7 +112,7 @@
       <footer class="site-footer">
         <p class="site-footer__credit">
           Made by <a class="klods-link" href="https://www.druewilding.com/">Drue Wilding</a> ·
-          <a class="klods-link" href="past-games.html">Past games</a>
+          <a class="klods-link" href="past-games">Past games</a>
         </p>
         <div class="site-footer__theme">
           <p id="theme-label" class="klods-label">Theme</p>
@@ -181,7 +181,7 @@
           <div class="game-over-actions">
             <button id="btn-review-game" class="klods-button" type="button">Review game</button>
             <button id="btn-share-game-over" class="klods-button" type="button">Share game</button>
-            <a id="btn-new-game" href="index.html" class="klods-button klods-button--primary">New game</a>
+            <a id="btn-new-game" href="./" class="klods-button klods-button--primary">New game</a>
           </div>
         </div>
       </div>
@@ -219,7 +219,7 @@
 
       if (!gameId) {
         // No game ID at all — go back to lobby
-        window.location.href = "index.html";
+        window.location.href = "./";
       }
 
       const engine = new ChessEngine();

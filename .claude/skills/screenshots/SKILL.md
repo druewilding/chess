@@ -46,7 +46,7 @@ The script starts its own server on port 3848, opens a bot game for each shot, s
    ```js
    {
      file: "mirror-chess.webp",
-     variant: "mirror", // a variant key, as in game.html#bot:<key>:white
+     variant: "mirror", // a variant key, as in game#bot:<key>:white
      // The knight jumps to the mirrored square
      moves: ["e2e4", "e7e5", "g1f3", "b8c6"], // from–to pairs, white first
      select: "f3", // the white piece to select

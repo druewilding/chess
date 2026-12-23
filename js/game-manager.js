@@ -260,7 +260,7 @@ export class GameManager {
       .replace(/#.*$/, "") // strip existing hash
       .replace(/game(\.html)?$/, "") // strip game / game.html filename
       .replace(/\/$/, ""); // strip trailing slash
-    return `${base}/game.html#${this.gameId}`;
+    return `${base}/game#${this.gameId}`;
   }
 
   disconnect() {
