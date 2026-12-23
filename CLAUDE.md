@@ -32,7 +32,7 @@ They play real games on the Firebase project in `.env`. `TwoPlayerGame.close()` 
 
 ## Offline
 
-`sw.js` saves the site for offline use, network first: online, everything comes fresh (so a release shows at once); offline, the saved copy is used. It saves its `PRECACHE` list when it installs, and `tests/sw.test.js` fails if a file in `css/`, `js/` or `assets/` is missing from it, so **add new files to `PRECACHE`**. Firebase requests aren't touched: offline, the home page and bot games work, and playing a friend doesn't.
+`sw.js` saves the site for offline use, network first: online, everything comes fresh (so a release shows at once); offline, the saved copy is used. It saves its `PRECACHE` list when it installs, and `tests/sw.test.js` fails if a file in `css/`, `js/` or `assets/` is missing from it, so **add new files to `PRECACHE`**. A new page (`index.html`, `game.html`, `past-games.html`) also goes in `PRECACHE`, in `tests/sw.test.js`'s lists, and in the `cp` in `.github/workflows/deploy-please.yml`, or it isn't deployed. Firebase requests aren't touched: offline, the home page and bot games work, and playing a friend doesn't.
 
 `serve.json` turns off `serve`'s clean URLs, so locally `game.html` is `game.html`, as on GitHub Pages. Its redirects (`game.html` → `/game`) broke offline loading, because browsers remember them. It still answers `/game` and `/index`, for browsers that remembered the old redirects.
 
@@ -43,6 +43,7 @@ To test offline, cache the site, then stop the server (`lsof -ti :<port> -sTCP:L
 - release-please makes releases from conventional commits; the changelog is generated, so don't edit `CHANGELOG.md`.
 - Deploy please puts a release on GitHub Pages when it's created. Merging to main deploys nothing until a release.
 - Update please updates the dev tools monthly; Dependabot only does `functions/` and the GitHub Actions. All three workflows are shared, from `druewilding/workflows`.
+- The database rules (`database.rules.json`) are deployed by hand too: `firebase deploy --only database`. Until the `replays` rules are live, "Share game" falls back to the long link.
 - The push notification Cloud Function (`functions/`) is deployed by hand: `firebase deploy --only functions`. It has its own `package.json`, so run `npm ci` in `functions/` first (the deploy reads the packages from there). It runs on Node.js 24 (`engines` in `functions/package.json`), which Google supports until October 2028. If `npm ci` fails on a peer dependency, Dependabot has probably updated `firebase-admin` past what `firebase-functions` supports: update `firebase-functions` too. If the CLI says the credentials are invalid, `firebase login --reauth`. It titles notifications with `game.variantName`, which `createGame()` saves, so a new variant doesn't need a deploy.
 
 ## Adding a variant

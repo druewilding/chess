@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Past games · Chess Variants</title>
+    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="manifest.json" />
+    <meta name="theme-color" content="#4a9eff" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/klods-css@2/dist/klods.min.css" />
+    <link rel="stylesheet" href="css/style.css" />
+    <script src="js/theme.js"></script>
+  </head>
+  <body>
+    <div class="page">
+      <header class="site-header">
+        <a class="site-name" href="index.html">
+          <!-- One knight for each theme: CSS shows the one that suits -->
+          <img class="for-light" src="assets/pieces/black/knight.webp" alt="" />
+          <img class="for-dark" src="assets/pieces/white/knight.webp" alt="" />
+          Chess variants
+        </a>
+      </header>
+
+      <main class="past-games">
+        <div class="past-games__intro">
+          <h1 class="past-games__title">Past games</h1>
+          <p class="past-games__lede">
+            Your last 10 finished games in this browser. Open one to step through it and share it.
+          </p>
+        </div>
+
+        <section class="klods-card your-games" aria-labelledby="past-games-title">
+          <h2 id="past-games-title" class="visually-hidden">Finished games</h2>
+          <ul id="past-games-list" class="klods-list klods-list--flush"></ul>
+          <p id="past-games-empty" class="past-games__empty" hidden>
+            No finished games yet. <a class="klods-link" href="index.html">Start one</a>.
+          </p>
+        </section>
+      </main>
+
+      <footer class="site-footer">
+        <p class="site-footer__credit">
+          Made by <a class="klods-link" href="https://www.druewilding.com/">Drue Wilding</a> ·
+          <a class="klods-link" href="index.html">New game</a>
+        </p>
+        <div class="site-footer__theme">
+          <p id="theme-label" class="klods-label">Theme</p>
+          <div class="klods-segmented" role="radiogroup" aria-labelledby="theme-label">
+            <label class="klods-segmented__option"
+              ><input type="radio" class="klods-segmented__input" name="theme" value="auto" checked />Auto</label
+            >
+            <label class="klods-segmented__option"
+              ><input type="radio" class="klods-segmented__input" name="theme" value="light" />Light</label
+            >
+            <label class="klods-segmented__option"
+              ><input type="radio" class="klods-segmented__input" name="theme" value="dark" />Dark</label
+            >
+          </div>
+        </div>
+      </footer>
+    </div>
+
+    <script type="module">
+      import { ChessEngine } from "./js/chess-engine.js";
+      import { askToConfirm } from "./js/confirm.js";
+      import {
+        describeResult,
+        forgetPastGame,
+        knowsPastGame,
+        pastGame,
+        pastGames,
+        rememberPastGame,
+        sawPastGame,
+      } from "./js/past-games.js";
+      import { REPLAY_PREFIX } from "./js/replay.js";
+      import { parseVariantKey, variantIcon, variantName } from "./js/variants.js";
+
+      const DAY = 24 * 60 * 60 * 1000;
+      const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
+      function showPastGames() {
+        const rows = pastGames().filter((game) => {
+          try {
+            parseVariantKey(game.variant);
+            return true;
+          } catch {
+            return false; // A variant that no longer exists
+          }
+        });
+
+        document.getElementById("past-games-empty").hidden = rows.length > 0;
+        document.getElementById("past-games-list").replaceChildren(
+          ...rows.map((game) => {
+            const { variant } = parseVariantKey(game.variant);
+            const { outcome, text } = describeResult(game);
+            const opponent = game.against === "bot" ? "the bot" : "a friend";
+            const ended = game.endedAt ? ` · ${dateFormat.format(game.endedAt).replaceAll(" ", "\u00a0")}` : "";
+            const detail = `Against ${opponent}, as ${game.colour}${ended}`;
+
+            const link = document.createElement("a");
+            link.className = "klods-list__link";
+            link.href = `game.html#${REPLAY_PREFIX}${game.replay}`;
+
+            const lead = document.createElement("span");
+            lead.className = "klods-list__lead";
+            lead.append(variantIcon(variant));
+
+            const content = document.createElement("span");
+            content.className = "klods-list__content your-games__text";
+            const name = document.createElement("strong");
+            name.textContent = variantName(game.variant);
+            const small = document.createElement("small");
+            small.textContent = detail;
+            content.append(name, small);
+
+            const status = document.createElement("span");
+            status.className = {
+              won: "klods-status klods-status--success",
+              lost: "klods-status klods-status--danger",
+              drew: "klods-status",
+            }[outcome];
+            status.textContent = text;
+            const trail = document.createElement("span");
+            trail.className = "klods-list__trail";
+            trail.append(status);
+
+            link.append(lead, content, trail);
+
+            const remove = document.createElement("button");
+            remove.type = "button";
+            remove.className = "klods-button klods-button--ghost your-games__remove";
+            remove.textContent = "×";
+            remove.title = "Remove from past games";
+            remove.setAttribute("aria-label", `Remove ${variantName(game.variant)}, ${detail}, from past games`);
+            remove.addEventListener("click", async () => {
+              const confirmed = await askToConfirm({
+                title: "Remove this game?",
+                message: `${variantName(game.variant)} won't be listed here any more. Anyone you've shared its link with can still watch it.`,
+                confirmLabel: "Remove",
+                cancelLabel: "Keep it",
+                danger: true,
+              });
+              if (!confirmed) return;
+              forgetPastGame(game.id);
+              showPastGames();
+            });
+
+            const item = document.createElement("li");
+            item.className = "klods-list__item klods-list__item--link your-games__item";
+            item.append(link, remove);
+            return item;
+          })
+        );
+      }
+
+      // Bot games that finished before past games were kept, still in local
+      // storage (chess-bot-<code>) until the home page clears them out
+      function findFinishedBotGames() {
+        for (const storageKey of Object.keys(localStorage)) {
+          if (!storageKey.startsWith("chess-bot-")) continue;
+          const id = "bot-" + storageKey.slice("chess-bot-".length);
+          if (knowsPastGame(id)) continue;
+          try {
+            const { variant, colour, state, updatedAt, endedAt } = JSON.parse(localStorage.getItem(storageKey));
+            if (!state?.gameOver) continue;
+            const engine = new ChessEngine();
+            engine.deserialize(state);
+            // Games saved before endedAt was kept: updatedAt is when it ended
+            rememberPastGame(pastGame(engine, { id, variant, colour, against: "bot", endedAt: endedAt ?? updatedAt }));
+          } catch {
+            // Not readable, or a variant that no longer exists
+          }
+        }
+      }
+
+      // Games with friends that finished before past games were kept: every one
+      // you've played leaves its code in local storage (chess-color-<code>,
+      // holding your colour), and the game itself is still in Firebase
+      async function findFinishedFriendGames() {
+        const codes = Object.keys(localStorage)
+          .filter((storageKey) => storageKey.startsWith("chess-color-"))
+          .map((storageKey) => storageKey.slice("chess-color-".length))
+          .filter((id) => !knowsPastGame(id));
+        if (codes.length === 0) return;
+
+        const { GameManager } = await import("./js/game-manager.js");
+        const manager = new GameManager();
+        await manager.init();
+        const found = await Promise.all(codes.map((id) => manager.getGame(id).catch(() => undefined)));
+        codes.forEach((id, i) => {
+          const data = found[i];
+          if (data === undefined) return; // Couldn't look it up: try again next time
+          // Gone, or nobody joined it for a day: nothing to look up next time
+          if (data === null || (!data.state && Date.now() - (data.createdAt ?? 0) > DAY)) {
+            sawPastGame(id);
+            return;
+          }
+          if (!data.state?.gameOver) return; // Still going: look again next time
+          // Finished: kept if it's among the newest, and not looked up again either way
+          sawPastGame(id);
+          try {
+            const engine = new ChessEngine();
+            engine.deserialize(data.state);
+            rememberPastGame(
+              pastGame(engine, {
+                id,
+                variant: data.variant,
+                colour: localStorage.getItem("chess-color-" + id),
+                against: "friend",
+                endedAt: data.lastMoveAt ?? data.createdAt ?? 0,
+              })
+            );
+          } catch {
+            // A variant that no longer exists, or a game that can't be replayed
+          }
+        });
+      }
+
+      try {
+        findFinishedBotGames();
+      } catch {
+        // No storage: there's nothing saved to find
+      }
+      showPastGames();
+      findFinishedFriendGames()
+        .then(showPastGames)
+        .catch(() => {}); // Firebase didn't load: show what's saved
+
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      }
+    </script>
+  </body>
+</html>

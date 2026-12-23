@@ -55,6 +55,8 @@ All variants have a **Chess960** (Fischer Random) mode, where the back rank piec
 - Push notifications for your opponent's move
 - Works offline: the home page and bot games, once you've visited the site (playing a friend needs a connection)
 - Snapshot replay — step through any move in the game history
+- Share a finished game — "Share game" makes a link anyone can open to step through it, bot games included
+- Past games — your last 10 finished games in this browser, to watch again and share (linked from the footer)
 - Your games — the home page lists your games in progress, with whose move it is
 - Bot games are saved in the browser, so you can carry on where you left off
 - Auto, light and dark themes — Auto follows your system setting
@@ -70,11 +72,14 @@ All variants have a **Chess960** (Fischer Random) mode, where the back rank piec
 | File                 | Responsibility                                                              |
 | -------------------- | --------------------------------------------------------------------------- |
 | `index.html`         | Home — new game form, rules for the chosen variant, join a game             |
+| `past-games.html`    | Your last 10 finished games, each opening its replay                        |
 | `game.html`          | Gameplay — board, move history, bot AI, Firebase sync                       |
 | `js/variants.js`     | Every variant's name, tagline, colour, rules, screenshot and icon           |
 | `js/chess-engine.js` | Rules engine — move generation, legality, check/checkmate                   |
 | `js/chess-ui.js`     | Board rendering — piece display, selection, animation                       |
 | `js/game-manager.js` | Firebase — game creation, real-time sync, draw offers                       |
+| `js/replay.js`       | Links to finished games, for sharing them                                   |
+| `js/past-games.js`   | Keeps your last 10 finished games in local storage                          |
 | `css/style.css`      | Site styles, on top of [klods-css](https://www.npmjs.com/package/klods-css) |
 | `functions/index.js` | Cloud Function — FCM push notifications                                     |
 
@@ -106,6 +111,8 @@ npm run test:watch  # watch mode
 | `tests/risky.test.js`      | No check/pin rules, king capture, point scoring, castling through check, notation |
 | `tests/guilty.test.js`     | Becoming guilty, what a guilty piece can't do, absolving by bishops               |
 | `tests/variants.test.js`   | The variant list, and checks every variant gets (opening, saving, Chess960)       |
+| `tests/past-games.test.js` | Keeping the last 10 games, removing them, describing results                      |
+| `tests/replay.test.js`     | Links to finished games: endings, promotions, Chess960 castling, broken links     |
 
 Replay tests in `tests/replays/` drive the engine through full recorded games and verify capture accounting at every move.
 
@@ -133,9 +140,10 @@ npx playwright test tests/browser/dark-chess-draw.test.js --headed
 | `tests/browser/risky-chess-game-over.test.js`   | Game-over text from both perspectives, capturer loses on points, draw on equal material |
 | `tests/browser/risky-chess-repetition.test.js`  | Threefold repetition decided by board material, or a draw when it's equal               |
 | `tests/browser/superchess-captures.test.js`     | Amazon promotions in the capture pens, with previews, through to checkmate              |
+| `tests/browser/share-game.test.js`              | Sharing a finished game, watching it, rules refusing changes, past games                |
 | `tests/browser/replays/2026-04-14-dark.test.js` | Full game replay — capture accounting correct from both perspectives                    |
 
-Browser tests require a running local server — the Playwright config starts one automatically via `start-test.sh`. They play on the Firebase project in `.env`, and each test deletes its game when it finishes. They're too slow for GitHub Actions, so run them before a release.
+Browser tests require a running local server — the Playwright config starts one automatically via `start-test.sh`. They play on the Firebase project in `.env`, and each test deletes its game when it finishes. Shared games can't be deleted, so `share-game.test.js` shares the same two games every run, which keep the same codes. They're too slow for GitHub Actions, so run them before a release.
 
 ## Running Locally
 
@@ -151,7 +159,7 @@ No build step required. Multiplayer and push notifications require a Firebase pr
 
 ## Firebase Database Security Rules
 
-The database rules are defined in [database.rules.json](database.rules.json) and allow public read/write access to `games/{gameId}` only. Everything else is denied by default.
+The database rules are defined in [database.rules.json](database.rules.json) and allow public read/write access to `games/{gameId}`, and public reading of `replays/{code}`, the shared finished games. A shared game can be written once, under an 8-letter code, and never changed. Everything else is denied by default.
 
 To deploy the rules after any changes:
 

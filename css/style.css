@@ -244,6 +244,37 @@
     }
   }
 
+  /* ===== Past games (past-games.html) ===== */
+  /* Its rows are the home page's "Your games" rows */
+  .past-games {
+    display: grid;
+    gap: var(--klods-space-4);
+    width: 100%;
+    max-width: 44rem;
+  }
+
+  .past-games__title {
+    margin: 0;
+    font-size: var(--klods-font-size-xl);
+  }
+
+  .past-games__lede {
+    margin: var(--klods-space-1) 0 0;
+    color: var(--klods-color-muted);
+  }
+
+  /* The rows have their own padding, as in "Your games" */
+  .past-games > .your-games {
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .past-games__empty {
+    margin: 0;
+    padding: var(--klods-space-4);
+    color: var(--klods-color-muted);
+  }
+
   .lobby {
     display: grid;
     grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
@@ -1121,6 +1152,25 @@
     min-width: 0;
     color: var(--klods-color-link);
     font-size: var(--klods-font-size-sm);
+  }
+
+  /* ===== Share dialog (game page) ===== */
+  .share-dialog__body {
+    display: grid;
+    gap: var(--klods-space-3);
+  }
+
+  .share-dialog__body p {
+    margin: 0;
+  }
+
+  .share-dialog__body .share-link-container {
+    margin-bottom: 0;
+  }
+
+  .share-dialog__note {
+    font-size: var(--klods-font-size-sm);
+    color: var(--klods-color-muted);
   }
 
   .game-code strong {

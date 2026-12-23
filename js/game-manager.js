@@ -180,6 +180,33 @@ export class GameManager {
     });
   }
 
+  /**
+   * Save a shared game under its code (see replayCode() in js/replay.js), unless
+   * it's there already. Saved games never change (database.rules.json), so
+   * false means a different game has the code, and it can't be saved.
+   */
+  async saveReplay(code, replay) {
+    const { ref, get, set } = this._fb;
+    const replayRef = ref(this.db, `replays/${code}`);
+    const saved = await get(replayRef);
+    if (saved.exists()) return saved.val().replay === replay;
+    try {
+      await set(replayRef, { replay, createdAt: Date.now() });
+      return true;
+    } catch {
+      // Saved by someone else meanwhile (the other player, say), or refused
+      const now = await get(replayRef);
+      return now.exists() && now.val().replay === replay;
+    }
+  }
+
+  /** A shared game's replay, from its code, or null if there's no game with that code. */
+  async getReplay(code) {
+    const { ref, get } = this._fb;
+    const saved = await get(ref(this.db, `replays/${code}`));
+    return saved.exists() ? saved.val().replay : null;
+  }
+
   async registerFCMToken(myColor) {
     if (!firebaseConfig.vapidKey) return;
     if (!("serviceWorker" in navigator)) return;

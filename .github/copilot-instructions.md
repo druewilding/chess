@@ -21,6 +21,9 @@ A vanilla JS progressive web app implementing chess variants with real-time mult
 | `js/chess-engine.js`    | Rules engine — move generation, legality, check/checkmate, serialisation, captured pieces tracking |
 | `js/chess-ui.js`        | Board rendering — piece display, selection, move confirmation, animation, captured pieces display  |
 | `js/game-manager.js`    | Firebase — game creation/joining, real-time state sync, draw offers, FCM tokens                    |
+| `past-games.html`       | Your last 10 finished games in this browser, each opening its replay                               |
+| `js/past-games.js`      | Keeps past games in local storage (`chess-past-games`), and describes their results                |
+| `js/replay.js`          | Links to finished games: the variant, Chess960 back rank, moves and ending, in the URL             |
 | `js/firebase-config.js` | Firebase project config                                                                            |
 | `sw.js`                 | Service worker — offline caching (network first) and push notifications                            |
 
@@ -144,6 +147,8 @@ A GitHub Actions workflow (`.github/workflows/test.yml`) runs `npm test` automat
 | `tests/superchess.test.js` | Amazon promotion, promotion capture accounting, amazon queen/knight movement, amazon checkmate, history navigation, other promotion options                                                            |
 | `tests/variants.test.js`   | The variant list and keys, and checks every variant gets: an opening, saving and loading, Chess960                                                                                                     |
 | `tests/guilty.test.js`     | Becoming guilty, what a guilty piece can't do, absolving by bishops (moving next to them, staying next to them, its own conscience), guilt in the position hash                                        |
+| `tests/past-games.test.js` | Keeping the newest 10 past games, not keeping one twice, not bringing back a removed one, describing results from your side                                                                            |
+| `tests/replay.test.js`     | Links to finished games: checkmate, resignation and agreed draw endings, promotions, Chess960 castling vs a king move, broken links                                                                    |
 | `tests/risky.test.js`      | No-check rules, king capture, point-based scoring, castling through check, pinned pieces move freely, en passant, promotion, 50-move rule, threefold repetition, notation, serialisation, move preview |
 
 ### Adding tests
@@ -175,4 +180,18 @@ To deploy: `firebase deploy --only functions` from the repo root. The function r
 
 ## Routing
 
-Hash-based (`game.html#gameId` or `game.html#bot:variant:color`) so static hosts never strip the game code.
+Hash-based (`game.html#gameId`, `game.html#bot:variant:color:code` or `game.html#replay:…`) so static hosts never strip the game code.
+
+## Sharing finished games
+
+Once a game is over, "Share game" (in the controls and the game over overlay) makes a link with the whole game in it: `game.html#replay:<variant key>:<back rank>:<moves>:<ending>`, written and read by `js/replay.js`. The back rank is white's, for Chess960 (`RKNBBQNR`), or `-`. Each move is its two squares, then an uppercase promotion (`Q R B N A`) or a lowercase castling side (`k`, `q`), so no separator is needed: these letters are never files. Castling is always marked, because in Angry Chess960 a king moving onto its own rook can be castling or a friendly capture. The ending is `white-resigned`, `black-resigned`, `draw-agreed` or `-`, for endings that aren't a move. The link itself needs nothing from Firebase, so bot games can be shared, and it keeps working after the game's deleted. Past games open these long links, so they work offline.
+
+Those links are long, so "Share game" shares a short one instead, `game.html#watch:<code>`, with the long link's text saved in Firebase at `replays/<code>` (`saveReplay()` and `getReplay()` in `game-manager.js`). The code is `replayCode()`, 8 letters from a SHA-256 of the text, so the same game always gets the same code, whoever shares it. `database.rules.json` lets anyone read a replay and write one once, never change it, so `saveReplay()` returns false if the code holds a different game. A game is only saved there when someone asks to share it, so nothing is uploaded that nobody shared. "Share game" opens a dialog (`#share-dialog`) that makes the link (`shortShareLink()`), then shows it with Copy and, where the device has one, Share buttons: a share sheet only opens straight after a tap, and on some browsers so does copying, so they can't wait for Firebase in the "Share game" tap itself. If Firebase can't be reached within 8 seconds, or refuses, the dialog shows the long link and says why. A `watch:` link's own short link is shared as it is. `isReplayCode()` checks a `watch:` code before it's looked up, so a broken link says there's no game rather than blaming the connection. Bot games and replays only load Firebase (`firebase()` in `game.html`) when they need it: to watch a `watch:` link, or to share.
+
+`decodeReplay()` plays the moves through the engine, so a link can't hold an illegal move, and it refuses a game that isn't over. The game page's replay mode (`isReplay`, for both `replay:` and `watch:` links) opens at the starting position, from white's side, with nobody able to move: the players are "White" and "Black", flipping the board swaps their bars, and resigning and offering a draw are hidden.
+
+## Past games
+
+`past-games.html` (linked from the footers) lists your last 10 finished games in this browser, newest first, each opening its replay. `js/past-games.js` keeps them in local storage under `chess-past-games`, as `{ games, removed, seen }`: each game has its id (the game code, or `bot-<code>`), variant, your colour, who you played, the result, when it ended and its replay text. The game page's `showGameOver()` saves the game (`savePastGame()`), with when it ended, so opening an old one doesn't make it newest: Firebase's `lastMoveAt` for a game with a friend, and the bot game's own `endedAt` in `chess-bot-<code>`, which `saveBotGame()` keeps however often the game's opened again (it keeps `updatedAt` too, so the home page still clears it a day after it ended). A game with no known end (`endedAt` 0) sorts last and shows no date. Only the newest 10 are kept, so an older game found later doesn't push a newer one out.
+
+Games that ended before past games were kept are found when the page opens: finished bot games still in `chess-bot-*` (the home page clears them a day after they end), and finished friend games from the `chess-color-*` codes, looked up in Firebase. Removing a game adds its id to `removed`, so that search doesn't bring it back. A code that's been looked up and found finished, gone, or never joined for a day goes in `seen` (`sawPastGame()`), so it isn't looked up again: only games still going are, on each visit. A lookup that fails is tried again next time.

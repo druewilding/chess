@@ -57,5 +57,5 @@ jobs:
           exit 1
         fi
         mkdir _site
-        cp -R index.html game.html manifest.json sw.js css js assets _site/
+        cp -R index.html game.html past-games.html manifest.json sw.js css js assets _site/
       path: _site
