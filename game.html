@@ -90,7 +90,8 @@
 
       <footer class="site-footer">
         <p class="site-footer__credit">
-          Made by <a class="klods-link" href="https://www.druewilding.com/">Drue Wilding</a>
+          Made by <a class="klods-link" href="https://www.druewilding.com/">Drue Wilding</a> ·
+          <a class="klods-link" href="past-games.html">Past games</a>
         </p>
         <div class="site-footer__theme">
           <p id="theme-label" class="klods-label">Theme</p>
@@ -146,6 +147,7 @@
       import { ChessEngine } from "./js/chess-engine.js";
       import { ChessUI } from "./js/chess-ui.js";
       import { askToConfirm } from "./js/confirm.js";
+      import { pastGame, rememberPastGame } from "./js/past-games.js";
       import { REPLAY_PREFIX, decodeReplay, replayLink } from "./js/replay.js";
       import {
         CHESS960_RULES,
@@ -204,6 +206,9 @@
       // Replay mode: hash looks like #replay:dark:-:e2e4e7e5…:white-resigned, a finished
       // game someone shared (see js/replay.js). Anyone can watch it; nobody can move.
       const isReplay = gameId.startsWith(REPLAY_PREFIX);
+
+      // When a game with a friend last changed, from Firebase: when it ended, once it's over
+      let lastActivityAt = Date.now();
 
       function loadBotGame() {
         if (!botStorageKey) return null;
@@ -869,6 +874,7 @@
               document.getElementById("draw-offer-banner").hidden = true;
             }
 
+            lastActivityAt = fullData.lastMoveAt ?? fullData.createdAt ?? Date.now();
             const stateJson = JSON.stringify(state);
             if (stateJson === lastStateJson) return;
             lastStateJson = stateJson;
@@ -998,6 +1004,7 @@
 
         // Player made a move locally, send to Firebase
         gm.sendGameState(engine.serialize());
+        lastActivityAt = Date.now();
         isMyTurn = false;
         ui.interactive = false;
         updateStatus();
@@ -1074,10 +1081,36 @@
 
       // A link to watch this game, once it's over: shared with the device's share
       // sheet where there is one, or copied
-      async function shareGame(button) {
+      // The live game, in an engine of its own (engine may hold an earlier position)
+      function liveEngine() {
         const live = new ChessEngine();
         live.deserialize(positionSnapshots[positionSnapshots.length - 1]);
-        const url = replayLink(live, gameVariant, window.location.href);
+        return live;
+      }
+
+      // Keep a finished game in your past games (js/past-games.js), to watch again
+      function savePastGame() {
+        if (isReplay) return;
+        // A bot game without a code (scripts/screenshots.js) isn't saved anywhere
+        const id = isBotMode ? botGameCode && "bot-" + botGameCode : gameId;
+        if (!id) return;
+        try {
+          rememberPastGame(
+            pastGame(liveEngine(), {
+              id,
+              variant: gameVariant,
+              colour: myColor,
+              against: isBotMode ? "bot" : "friend",
+              endedAt: isBotMode ? Date.now() : lastActivityAt,
+            })
+          );
+        } catch (err) {
+          console.warn("[past games] Couldn't save the game:", err);
+        }
+      }
+
+      async function shareGame(button) {
+        const url = replayLink(liveEngine(), gameVariant, window.location.href);
         if (navigator.share) {
           try {
             await navigator.share({ title: `${getVariantName()} game`, url });
@@ -1303,6 +1336,7 @@
       }
 
       function showGameOver() {
+        savePastGame();
         updateStatus();
         if (ui && ui.dark) {
           ui.darkRevealed = true;

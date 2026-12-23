@@ -20,6 +20,7 @@ describe("service worker", () => {
     const served = [
       "index.html",
       "game.html",
+      "past-games.html",
       "manifest.json",
       ...filesIn("css"),
       ...filesIn("js"),
@@ -35,7 +36,7 @@ describe("service worker", () => {
   });
 
   it("saves the klods stylesheet the pages load", () => {
-    for (const page of ["index.html", "game.html"]) {
+    for (const page of ["index.html", "game.html", "past-games.html"]) {
       const stylesheet = readFileSync(page, "utf8").match(/href="(https:\/\/cdn\.jsdelivr\.net\/[^"]+)"/)[1];
       expect(precached).toContain(stylesheet);
     }
