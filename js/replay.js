@@ -14,10 +14,16 @@
 //
 // Castling is marked, rather than worked out from the squares, because in Angry
 // Chess960 a king moving onto its own rook can be castling or a friendly capture.
+//
+// Those links are long, so "Share game" saves the game in Firebase too, under a
+// short code made from it, and shares that instead: game.html#watch:<code>. The
+// long link is the fallback when Firebase can't be reached, and past games use
+// it, so they work offline.
 
 import { engineFlags, parseVariantKey, setUpEngine } from "./variants.js";
 
 export const REPLAY_PREFIX = "replay:";
+export const WATCH_PREFIX = "watch:";
 
 const FILES = "abcdefgh";
 const RANKS = "87654321"; // rank 0 on the board is the 8th rank
@@ -163,4 +169,18 @@ export function decodeReplay(engine, text) {
 /** A link to watch a finished game, on the game page at `pageUrl`. */
 export function replayLink(engine, variant, pageUrl) {
   return `${pageUrl.replace(/#.*$/, "")}#${REPLAY_PREFIX}${encodeReplay(engine, variant)}`;
+}
+
+// The letters of game codes, which leave out ones that look alike (i, l, o, 0, 1)
+const CODE_LETTERS = "abcdefghjkmnpqrstuvwxyz23456789";
+
+/**
+ * The short code a game is saved under in Firebase (replays/<code>), from the
+ * part of its link after "#replay:". It comes from a SHA-256 of the game, so
+ * the same game always gets the same code: sharing it again, or both players
+ * sharing it, gives the same link.
+ */
+export async function replayCode(text) {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+  return [...digest.slice(0, 8)].map((byte) => CODE_LETTERS[byte % CODE_LETTERS.length]).join("");
 }

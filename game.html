@@ -148,7 +148,7 @@
       import { ChessUI } from "./js/chess-ui.js";
       import { askToConfirm } from "./js/confirm.js";
       import { pastGame, rememberPastGame } from "./js/past-games.js";
-      import { REPLAY_PREFIX, decodeReplay, replayLink } from "./js/replay.js";
+      import { REPLAY_PREFIX, WATCH_PREFIX, decodeReplay, encodeReplay, replayCode, replayLink } from "./js/replay.js";
       import {
         CHESS960_RULES,
         VARIANTS,
@@ -203,9 +203,14 @@
       const botGameCode = isBotMode ? gameId.split(":")[3] : undefined;
       const botStorageKey = botGameCode ? "chess-bot-" + botGameCode : null;
 
-      // Replay mode: hash looks like #replay:dark:-:e2e4e7e5…:white-resigned, a finished
-      // game someone shared (see js/replay.js). Anyone can watch it; nobody can move.
-      const isReplay = gameId.startsWith(REPLAY_PREFIX);
+      // Replay mode: a finished game someone shared (see js/replay.js), either the whole
+      // game in the hash (#replay:dark:-:e2e4e7e5…:white-resigned) or a short code for it
+      // in Firebase (#watch:k3x9qd2a). Anyone can watch it; nobody can move.
+      const isWatch = gameId.startsWith(WATCH_PREFIX);
+      const isReplay = isWatch || gameId.startsWith(REPLAY_PREFIX);
+
+      // The game page's address, without the hash, for links to games
+      const pageUrl = window.location.href.replace(/#.*$/, "");
 
       // When a game with a friend last changed, from Firebase: when it ended, once it's over
       let lastActivityAt = Date.now();
@@ -722,16 +727,39 @@
         if (engine.gameOver) showGameOver();
       }
 
-      function initReplay() {
+      function showReplayError(message) {
+        const statusEl = document.getElementById("game-status");
+        statusEl.textContent = message;
+        statusEl.className = "klods-status klods-status--danger";
+      }
+
+      async function initReplay() {
         // The board starts from white's side; flipping it swaps the players' bars too
         myColor = "white";
+
+        let text = gameId.slice(REPLAY_PREFIX.length);
+        if (isWatch) {
+          const code = gameId.slice(WATCH_PREFIX.length);
+          try {
+            text = await (await firebase()).getReplay(code);
+          } catch (err) {
+            console.error(err);
+            showReplayError("Couldn't load the game. Check your connection");
+            return;
+          }
+          if (!text) {
+            showReplayError("There's no game with this link");
+            return;
+          }
+          // It's shared already: this is its link
+          shareLinkPromise = Promise.resolve(`${pageUrl}#${WATCH_PREFIX}${code}`);
+        }
+
         try {
-          gameVariant = decodeReplay(engine, gameId.slice(REPLAY_PREFIX.length));
+          gameVariant = decodeReplay(engine, text);
         } catch (err) {
           console.error(err.message, err.detail);
-          const statusEl = document.getElementById("game-status");
-          statusEl.textContent = err.message;
-          statusEl.className = "klods-status klods-status--danger";
+          showReplayError(err.message);
           return;
         }
 
@@ -756,6 +784,8 @@
         document.getElementById("btn-draw").hidden = true;
         updateLabels();
 
+        prepareShareLink();
+
         // Start at the beginning, to step through the game
         if (positionSnapshots.length > 1) {
           goToPosition(0);
@@ -766,7 +796,7 @@
 
       async function initGame() {
         if (isReplay) {
-          initReplay();
+          await initReplay();
           return;
         }
 
@@ -776,9 +806,7 @@
           return;
         }
 
-        const { GameManager } = await import("./js/game-manager.js");
-        gm = new GameManager();
-        await gm.init();
+        await firebase();
 
         // Register service worker (needed for push + PWA install prompt)
         if ("serviceWorker" in navigator) {
@@ -1079,8 +1107,6 @@
         return text[0].toUpperCase() + text.slice(1);
       }
 
-      // A link to watch this game, once it's over: shared with the device's share
-      // sheet where there is one, or copied
       // The live game, in an engine of its own (engine may hold an earlier position)
       function liveEngine() {
         const live = new ChessEngine();
@@ -1109,8 +1135,45 @@
         }
       }
 
+      // Firebase, for games with a friend and for sharing. Bot games and replays only
+      // load it when they need it, so they still work without it.
+      async function firebase() {
+        if (!gm) {
+          const { GameManager } = await import("./js/game-manager.js");
+          const manager = new GameManager();
+          await manager.init();
+          gm = manager;
+        }
+        return gm;
+      }
+
+      // A short link to watch this game, once it's over: it saves the game in Firebase
+      // under its code (replays/<code>). Started when the game ends, so it's ready by
+      // the time "Share game" is pressed: a share sheet only opens straight after a tap.
+      // null if Firebase can't be reached, and then it's tried again next time.
+      let shareLinkPromise = null;
+
+      function prepareShareLink() {
+        shareLinkPromise ??= (async () => {
+          const text = encodeReplay(liveEngine(), gameVariant);
+          const code = await replayCode(text);
+          const saved = await (await firebase()).saveReplay(code, text);
+          return saved ? `${pageUrl}#${WATCH_PREFIX}${code}` : null;
+        })().catch((err) => {
+          console.warn("[share] Couldn't save the game for a short link:", err);
+          return null;
+        });
+        return shareLinkPromise.then((link) => {
+          if (!link) shareLinkPromise = null;
+          return link;
+        });
+      }
+
+      // A link to watch this game, once it's over: shared with the device's share
+      // sheet where there is one, or copied. The long link, with the whole game in
+      // it, if there's no short one.
       async function shareGame(button) {
-        const url = replayLink(liveEngine(), gameVariant, window.location.href);
+        const url = (await prepareShareLink()) ?? replayLink(liveEngine(), gameVariant, pageUrl);
         if (navigator.share) {
           try {
             await navigator.share({ title: `${getVariantName()} game`, url });
@@ -1337,6 +1400,7 @@
 
       function showGameOver() {
         savePastGame();
+        prepareShareLink();
         updateStatus();
         if (ui && ui.dark) {
           ui.darkRevealed = true;

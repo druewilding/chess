@@ -158,7 +158,7 @@ No build step required. Multiplayer and push notifications require a Firebase pr
 
 ## Firebase Database Security Rules
 
-The database rules are defined in [database.rules.json](database.rules.json) and allow public read/write access to `games/{gameId}` only. Everything else is denied by default.
+The database rules are defined in [database.rules.json](database.rules.json) and allow public read/write access to `games/{gameId}`, and public reading of `replays/{code}`, the shared finished games. A shared game can be written once, under an 8-letter code, and never changed. Everything else is denied by default.
 
 To deploy the rules after any changes:
 
