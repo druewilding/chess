@@ -9,6 +9,7 @@ import {
   pastGame,
   pastGames,
   rememberPastGame,
+  sawPastGame,
 } from "../js/past-games.js";
 import { decodeReplay } from "../js/replay.js";
 import { chess } from "./harness.js";
@@ -111,5 +112,25 @@ describe("past games", () => {
       describeResult({ result: "black", resultReason: "king captured — 3 points ahead", colour: "white" }).text
     ).toBe("Lost by king captured — 3 points behind");
     expect(describeResult({ result: "black", resultReason: null, colour: "black" }).text).toBe("Won");
+  });
+
+  it("remembers games it looked up, so it needn't again", () => {
+    const store = storage();
+    expect(knowsPastGame("k3x9qd2a", store)).toBe(false);
+    sawPastGame("k3x9qd2a", store);
+    expect(knowsPastGame("k3x9qd2a", store)).toBe(true);
+    expect(pastGames(store)).toEqual([]);
+  });
+
+  it("puts a game with no end date last", () => {
+    const store = storage();
+    const engine = chess("dark").play("f3", "e5", "g4", "Qh4#").engine;
+    const undated = pastGame(engine, { id: "old", variant: "dark", colour: "white", against: "bot" });
+    expect(undated.endedAt).toBe(0);
+    rememberPastGame(game("a", 5), store);
+    rememberPastGame(undated, store);
+    rememberPastGame({ ...game("b", 9), endedAt: undefined }, store);
+    rememberPastGame(game("c", 7), store);
+    expect(pastGames(store).map(({ id }) => id)).toEqual(["c", "a", "old", "b"]);
   });
 });

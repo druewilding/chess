@@ -2,17 +2,20 @@
 // past-games.html. Each one keeps its replay (see js/replay.js), so it can be
 // watched again and shared without the database, bot games included.
 //
-// They're saved in local storage under one key, as { games, removed }:
+// They're saved in local storage under one key, as { games, removed, seen }:
 // - games: the newest MAX_PAST_GAMES, newest first
 // - removed: the ids of games removed from the list, so they don't come back
-//   when past-games.html looks for finished games it hasn't saved yet
+// - seen: the ids past-games.html has looked up and needn't again (finished,
+//   but too old to keep, or gone), as it looks for games it hasn't saved yet
 
 import { encodeReplay } from "./replay.js";
 
 const STORAGE_KEY = "chess-past-games";
 export const MAX_PAST_GAMES = 10;
-// Enough to remember every game you might remove, without growing for ever
+// Enough to remember every game you might remove or have played, without
+// growing for ever
 const MAX_REMOVED = 100;
+const MAX_SEEN = 200;
 
 function read(storage) {
   try {
@@ -20,9 +23,10 @@ function read(storage) {
     return {
       games: Array.isArray(saved?.games) ? saved.games : [],
       removed: Array.isArray(saved?.removed) ? saved.removed : [],
+      seen: Array.isArray(saved?.seen) ? saved.seen : [],
     };
   } catch {
-    return { games: [], removed: [] };
+    return { games: [], removed: [], seen: [] };
   }
 }
 
@@ -46,7 +50,8 @@ export function pastGame(engine, { id, variant, colour, against, endedAt }) {
     against,
     result: engine.result,
     resultReason: engine.resultReason,
-    endedAt,
+    // 0 if it's not known (some old bot games), which sorts it last
+    endedAt: Number.isFinite(endedAt) ? endedAt : 0,
     replay: encodeReplay(engine, variant),
   };
 }
@@ -56,10 +61,18 @@ export function pastGames(storage = localStorage) {
   return read(storage).games;
 }
 
-/** Whether a game is in the list, or was removed from it. */
+/** Whether a game is in the list, was removed from it, or was looked up already. */
 export function knowsPastGame(id, storage = localStorage) {
-  const { games, removed } = read(storage);
-  return removed.includes(id) || games.some((game) => game.id === id);
+  const { games, removed, seen } = read(storage);
+  return removed.includes(id) || seen.includes(id) || games.some((game) => game.id === id);
+}
+
+/** Remember that a game was looked up and needn't be again: finished, or gone. */
+export function sawPastGame(id, storage = localStorage) {
+  const saved = read(storage);
+  if (saved.seen.includes(id)) return;
+  saved.seen = [id, ...saved.seen].slice(0, MAX_SEEN);
+  write(storage, saved);
 }
 
 /**
@@ -69,7 +82,7 @@ export function knowsPastGame(id, storage = localStorage) {
 export function rememberPastGame(game, storage = localStorage) {
   const saved = read(storage);
   if (saved.removed.includes(game.id) || saved.games.some(({ id }) => id === game.id)) return;
-  saved.games = [...saved.games, game].sort((a, b) => b.endedAt - a.endedAt).slice(0, MAX_PAST_GAMES);
+  saved.games = [...saved.games, game].sort((a, b) => (b.endedAt || 0) - (a.endedAt || 0)).slice(0, MAX_PAST_GAMES);
   write(storage, saved);
 }
 

@@ -71,10 +71,12 @@
         pastGame,
         pastGames,
         rememberPastGame,
+        sawPastGame,
       } from "./js/past-games.js";
       import { REPLAY_PREFIX } from "./js/replay.js";
       import { parseVariantKey, variantIcon, variantName } from "./js/variants.js";
 
+      const DAY = 24 * 60 * 60 * 1000;
       const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
       function showPastGames() {
@@ -93,7 +95,8 @@
             const { variant } = parseVariantKey(game.variant);
             const { outcome, text } = describeResult(game);
             const opponent = game.against === "bot" ? "the bot" : "a friend";
-            const detail = `Against ${opponent}, as ${game.colour} · ${dateFormat.format(game.endedAt).replaceAll(" ", "\u00a0")}`;
+            const ended = game.endedAt ? ` · ${dateFormat.format(game.endedAt).replaceAll(" ", "\u00a0")}` : "";
+            const detail = `Against ${opponent}, as ${game.colour}${ended}`;
 
             const link = document.createElement("a");
             link.className = "klods-list__link";
@@ -159,11 +162,12 @@
           const id = "bot-" + storageKey.slice("chess-bot-".length);
           if (knowsPastGame(id)) continue;
           try {
-            const { variant, colour, state, updatedAt } = JSON.parse(localStorage.getItem(storageKey));
+            const { variant, colour, state, updatedAt, endedAt } = JSON.parse(localStorage.getItem(storageKey));
             if (!state?.gameOver) continue;
             const engine = new ChessEngine();
             engine.deserialize(state);
-            rememberPastGame(pastGame(engine, { id, variant, colour, against: "bot", endedAt: updatedAt }));
+            // Games saved before endedAt was kept: updatedAt is when it ended
+            rememberPastGame(pastGame(engine, { id, variant, colour, against: "bot", endedAt: endedAt ?? updatedAt }));
           } catch {
             // Not readable, or a variant that no longer exists
           }
@@ -183,10 +187,18 @@
         const { GameManager } = await import("./js/game-manager.js");
         const manager = new GameManager();
         await manager.init();
-        const found = await Promise.all(codes.map((id) => manager.getGame(id).catch(() => null)));
+        const found = await Promise.all(codes.map((id) => manager.getGame(id).catch(() => undefined)));
         codes.forEach((id, i) => {
           const data = found[i];
-          if (!data?.state?.gameOver) return;
+          if (data === undefined) return; // Couldn't look it up: try again next time
+          // Gone, or nobody joined it for a day: nothing to look up next time
+          if (data === null || (!data.state && Date.now() - (data.createdAt ?? 0) > DAY)) {
+            sawPastGame(id);
+            return;
+          }
+          if (!data.state?.gameOver) return; // Still going: look again next time
+          // Finished: kept if it's among the newest, and not looked up again either way
+          sawPastGame(id);
           try {
             const engine = new ChessEngine();
             engine.deserialize(data.state);

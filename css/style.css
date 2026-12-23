@@ -1154,6 +1154,25 @@
     font-size: var(--klods-font-size-sm);
   }
 
+  /* ===== Share dialog (game page) ===== */
+  .share-dialog__body {
+    display: grid;
+    gap: var(--klods-space-3);
+  }
+
+  .share-dialog__body p {
+    margin: 0;
+  }
+
+  .share-dialog__body .share-link-container {
+    margin-bottom: 0;
+  }
+
+  .share-dialog__note {
+    font-size: var(--klods-font-size-sm);
+    color: var(--klods-color-muted);
+  }
+
   .game-code strong {
     font-family: var(--klods-font-mono);
     font-size: var(--klods-font-size-lg);

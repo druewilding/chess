@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { ChessEngine } from "../js/chess-engine.js";
-import { decodeReplay, encodeReplay, replayCode, replayLink } from "../js/replay.js";
+import { decodeReplay, encodeReplay, isReplayCode, replayCode, replayLink } from "../js/replay.js";
 import { chess } from "./harness.js";
 
 /** Play a shared game from the part of its link after "#replay:". */
@@ -105,8 +105,15 @@ describe("sharing a finished game", () => {
 
   it("gives a game a short code, the same each time, and different for a different game", async () => {
     const code = await replayCode("dark:-:e2e4e7e5f1c4b8c6d1h5g8f6h5f7:-");
-    expect(code).toMatch(/^[a-hjkmnp-z2-9]{8}$/);
+    expect(isReplayCode(code)).toBe(true);
     expect(await replayCode("dark:-:e2e4e7e5f1c4b8c6d1h5g8f6h5f7:-")).toBe(code);
     expect(await replayCode("guilty:-:e2e4e7e5f1c4b8c6d1h5g8f6h5f7:-")).not.toBe(code);
   });
+
+  it.each(["abc.def1", "abcdefg", "abcdefghj", "abc/defg", "abcdefg1", "ABCDEFGH", ""])(
+    "doesn't take %j for a code",
+    (text) => {
+      expect(isReplayCode(text)).toBe(false);
+    }
+  );
 });

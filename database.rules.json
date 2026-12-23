@@ -9,7 +9,7 @@
     "replays": {
       "$code": {
         ".read": true,
-        ".write": "!data.exists() && $code.matches(/^[a-z2-9]{8}$/)",
+        ".write": "!data.exists() && $code.matches(/^[a-hjkmnp-z2-9]{8}$/)",
         ".validate": "newData.hasChildren(['replay', 'createdAt'])",
         "replay": {
           ".validate": "newData.isString() && newData.val().length <= 20000"

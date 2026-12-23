@@ -129,6 +129,29 @@
         </div>
       </div>
 
+      <!-- Sharing a finished game: making its link, then copying or sharing it -->
+      <dialog id="share-dialog" class="klods-modal" aria-labelledby="share-dialog-title">
+        <form method="dialog" class="klods-modal__panel">
+          <div class="klods-modal__header">
+            <h2 id="share-dialog-title" class="klods-modal__title">Share this game</h2>
+          </div>
+          <div class="klods-modal__body share-dialog__body">
+            <p>Anyone with the link can step through the game.</p>
+            <div class="share-link-container">
+              <input type="text" id="share-dialog-link" class="klods-input" readonly aria-label="Link to the game" />
+              <button id="share-dialog-copy" class="klods-button" type="button">Copy</button>
+            </div>
+            <p id="share-dialog-note" class="share-dialog__note" hidden>
+              Couldn't make a short link, so this one has the whole game in it.
+            </p>
+          </div>
+          <div class="klods-modal__actions">
+            <button class="klods-button" value="close">Close</button>
+            <button id="share-dialog-share" class="klods-button klods-button--primary" type="button">Share…</button>
+          </div>
+        </form>
+      </dialog>
+
       <!-- Game over overlay -->
       <div id="game-over-overlay" class="game-over-overlay" hidden>
         <div class="game-over-content">
@@ -148,7 +171,15 @@
       import { ChessUI } from "./js/chess-ui.js";
       import { askToConfirm } from "./js/confirm.js";
       import { pastGame, rememberPastGame } from "./js/past-games.js";
-      import { REPLAY_PREFIX, WATCH_PREFIX, decodeReplay, encodeReplay, replayCode, replayLink } from "./js/replay.js";
+      import {
+        REPLAY_PREFIX,
+        WATCH_PREFIX,
+        decodeReplay,
+        encodeReplay,
+        isReplayCode,
+        replayCode,
+        replayLink,
+      } from "./js/replay.js";
       import {
         CHESS960_RULES,
         VARIANTS,
@@ -178,8 +209,10 @@
         window.engine = engine;
         Object.defineProperty(window, "ui", { get: () => ui });
       }
-      // Firebase is only loaded for games with a friend (see initGame), so bot games
-      // still work if it can't load (e.g. locally without js/firebase-config.js).
+      // Firebase is loaded by firebase(): for games with a friend, for watching a
+      // shared game, and for sharing one. Bot games and replays don't load it
+      // otherwise, so they still work without it (e.g. locally without
+      // js/firebase-config.js, or offline).
       let gm = null;
 
       let ui;
@@ -226,15 +259,23 @@
 
       function saveBotGame() {
         if (!botStorageKey || positionSnapshots.length === 0) return;
+        // The last snapshot is the live game, even while reviewing earlier moves
+        const state = positionSnapshots[positionSnapshots.length - 1];
+        // Once it's over, it keeps when it ended, however often it's opened again
+        // (the home page clears it out a day later, and past games sort by it).
+        // A game that ended before endedAt was saved ended when it was last saved.
+        const previous = loadBotGame();
+        const previousEnd = previous?.endedAt ?? (previous?.state?.gameOver ? previous.updatedAt : undefined);
+        const endedAt = state.gameOver ? (previousEnd ?? Date.now()) : undefined;
         try {
           localStorage.setItem(
             botStorageKey,
             JSON.stringify({
               variant: gameVariant,
               colour: myColor,
-              // The last snapshot is the live game, even while reviewing earlier moves
-              state: positionSnapshots[positionSnapshots.length - 1],
-              updatedAt: Date.now(),
+              state,
+              updatedAt: endedAt ?? Date.now(),
+              endedAt,
             })
           );
         } catch {
@@ -728,6 +769,8 @@
       }
 
       function showReplayError(message) {
+        // Nothing to show: no board, so no controls for it either
+        document.querySelector(".game-main").hidden = true;
         const statusEl = document.getElementById("game-status");
         statusEl.textContent = message;
         statusEl.className = "klods-status klods-status--danger";
@@ -740,6 +783,10 @@
         let text = gameId.slice(REPLAY_PREFIX.length);
         if (isWatch) {
           const code = gameId.slice(WATCH_PREFIX.length);
+          if (!isReplayCode(code)) {
+            showReplayError("There's no game with this link");
+            return;
+          }
           try {
             text = await (await firebase()).getReplay(code);
           } catch (err) {
@@ -783,8 +830,6 @@
         document.getElementById("btn-resign").hidden = true;
         document.getElementById("btn-draw").hidden = true;
         updateLabels();
-
-        prepareShareLink();
 
         // Start at the beginning, to step through the game
         if (positionSnapshots.length > 1) {
@@ -1127,7 +1172,7 @@
               variant: gameVariant,
               colour: myColor,
               against: isBotMode ? "bot" : "friend",
-              endedAt: isBotMode ? Date.now() : lastActivityAt,
+              endedAt: isBotMode ? (loadBotGame()?.endedAt ?? Date.now()) : lastActivityAt,
             })
           );
         } catch (err) {
@@ -1147,13 +1192,13 @@
         return gm;
       }
 
-      // A short link to watch this game, once it's over: it saves the game in Firebase
-      // under its code (replays/<code>). Started when the game ends, so it's ready by
-      // the time "Share game" is pressed: a share sheet only opens straight after a tap.
-      // null if Firebase can't be reached, and then it's tried again next time.
+      // A short link to watch this game: the game saved in Firebase under its code
+      // (replays/<code>), only once someone asks to share it. null if Firebase can't
+      // be reached in time, or refuses, and then it's tried again next time.
       let shareLinkPromise = null;
+      const SHARE_LINK_TIMEOUT = 8000;
 
-      function prepareShareLink() {
+      function shortShareLink() {
         shareLinkPromise ??= (async () => {
           const text = encodeReplay(liveEngine(), gameVariant);
           const code = await replayCode(text);
@@ -1163,37 +1208,66 @@
           console.warn("[share] Couldn't save the game for a short link:", err);
           return null;
         });
-        return shareLinkPromise.then((link) => {
+        const timeout = new Promise((resolve) => setTimeout(() => resolve(null), SHARE_LINK_TIMEOUT));
+        return Promise.race([shareLinkPromise, timeout]).then((link) => {
           if (!link) shareLinkPromise = null;
           return link;
         });
       }
 
-      // A link to watch this game, once it's over: shared with the device's share
-      // sheet where there is one, or copied. The long link, with the whole game in
-      // it, if there's no short one.
-      async function shareGame(button) {
-        const url = (await prepareShareLink()) ?? replayLink(liveEngine(), gameVariant, pageUrl);
-        if (navigator.share) {
-          try {
-            await navigator.share({ title: `${getVariantName()} game`, url });
-            return;
-          } catch (err) {
-            if (err.name === "AbortError") return; // closed the share sheet
-          }
-        }
-        try {
-          await navigator.clipboard.writeText(url);
-        } catch {
-          window.prompt("Copy this link to the game:", url);
-          return;
-        }
-        const label = button.textContent;
-        button.textContent = "Link copied";
-        setTimeout(() => {
-          button.textContent = label;
-        }, 2000);
+      // "Share game" opens a dialog that makes the link, then shows it to copy or
+      // share. Its own buttons copy and share, because a share sheet (and on some
+      // browsers, copying) only works straight after a tap, and making the link
+      // can take a moment. If there's no short link, it's the long one, with the
+      // whole game in it.
+      const shareDialog = document.getElementById("share-dialog");
+      const shareLinkInput = document.getElementById("share-dialog-link");
+      const shareCopyButton = document.getElementById("share-dialog-copy");
+      const shareSheetButton = document.getElementById("share-dialog-share");
+      let shareUrl = null;
+
+      async function shareGame() {
+        shareUrl = null;
+        shareLinkInput.value = "Making a link…";
+        shareCopyButton.disabled = true;
+        shareCopyButton.textContent = "Copy";
+        shareSheetButton.disabled = true;
+        shareSheetButton.hidden = !navigator.share;
+        document.getElementById("share-dialog-note").hidden = true;
+        shareDialog.showModal();
+
+        const short = await shortShareLink();
+        shareUrl = short ?? replayLink(liveEngine(), gameVariant, pageUrl);
+        document.getElementById("share-dialog-note").hidden = Boolean(short);
+        shareLinkInput.value = shareUrl;
+        shareCopyButton.disabled = false;
+        shareSheetButton.disabled = false;
       }
+
+      shareCopyButton.addEventListener("click", async () => {
+        if (!shareUrl) return;
+        try {
+          await navigator.clipboard.writeText(shareUrl);
+          shareCopyButton.textContent = "Copied!";
+        } catch {
+          // No clipboard: select it, to copy by hand
+          shareLinkInput.select();
+        }
+      });
+
+      shareSheetButton.addEventListener("click", async () => {
+        if (!shareUrl) return;
+        try {
+          await navigator.share({ title: `${getVariantName()} game`, url: shareUrl });
+          shareDialog.close();
+        } catch {
+          // Closed the share sheet, or it couldn't open: the link's still there to copy
+        }
+      });
+
+      shareDialog.addEventListener("click", (event) => {
+        if (event.target === shareDialog) shareDialog.close(); // the backdrop
+      });
 
       function updateLabels() {
         const playerLabel = document.getElementById("player-label");
@@ -1400,7 +1474,6 @@
 
       function showGameOver() {
         savePastGame();
-        prepareShareLink();
         updateStatus();
         if (ui && ui.dark) {
           ui.darkRevealed = true;
@@ -1512,8 +1585,7 @@
       });
 
       for (const id of ["btn-share", "btn-share-game-over"]) {
-        const button = document.getElementById(id);
-        button.addEventListener("click", () => shareGame(button));
+        document.getElementById(id).addEventListener("click", shareGame);
       }
 
       // Confirm move
@@ -1545,6 +1617,7 @@
 
       // Keyboard: left/right arrows navigate review; Enter/Escape for move confirm
       document.addEventListener("keydown", (e) => {
+        if (!ui) return; // No board (still loading, or a link that didn't work)
         if (ui && ui.pendingMoveConfirm) {
           if (e.key === "Enter") {
             e.preventDefault();

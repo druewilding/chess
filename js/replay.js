@@ -174,6 +174,11 @@ export function replayLink(engine, variant, pageUrl) {
 // The letters of game codes, which leave out ones that look alike (i, l, o, 0, 1)
 const CODE_LETTERS = "abcdefghjkmnpqrstuvwxyz23456789";
 
+/** Whether text could be a replay's code, so a broken link isn't looked up (or read as a path). */
+export function isReplayCode(text) {
+  return /^[a-hjkmnp-z2-9]{8}$/.test(text);
+}
+
 /**
  * The short code a game is saved under in Firebase (replays/<code>), from the
  * part of its link after "#replay:". It comes from a SHA-256 of the game, so
