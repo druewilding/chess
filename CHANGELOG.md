@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.0](https://github.com/druewilding/chess/compare/v1.4.0...v1.5.0) (2026-12-23)
+
+
+### Features
+
+* Use links without .html ([#73](https://github.com/druewilding/chess/issues/73)) ([06fa068](https://github.com/druewilding/chess/commit/06fa068097cf84262fa30df374cdac757f6ea892))
+
 ## [1.4.0](https://github.com/druewilding/chess/compare/v1.3.0...v1.4.0) (2026-12-23)
 
 
