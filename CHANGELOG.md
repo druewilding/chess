@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.0](https://github.com/druewilding/chess/compare/v1.5.0...v1.6.0) (2026-12-25)
+
+
+### Features
+
+* Add Greedy Chess, where a piece can become the piece it captures ([#75](https://github.com/druewilding/chess/issues/75)) ([202812b](https://github.com/druewilding/chess/commit/202812beb533a2b44c958d2d98c8212d4c1ef78c))
+
 ## [1.5.0](https://github.com/druewilding/chess/compare/v1.4.0...v1.5.0) (2026-12-23)
 
 
