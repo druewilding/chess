@@ -6,7 +6,7 @@
     <title>Chess Variants</title>
     <meta
       name="description"
-      content="Ice Skate, Angry, Risky, Dark, Superchess and Guilty Chess: play a friend online or the bot, with Chess960 for every variant."
+      content="Ice Skate, Angry, Risky, Dark, Superchess, Guilty and Greedy Chess: play a friend online or the bot, with Chess960 for every variant."
     />
     <!-- How a link to the page looks when it's shared. The image is made by npm run screenshots -- og -->
     <meta property="og:type" content="website" />
@@ -14,7 +14,7 @@
     <meta property="og:title" content="Chess variants" />
     <meta
       property="og:description"
-      content="Ice Skate, Angry, Risky, Dark, Superchess and Guilty Chess: play a friend online or the bot, with Chess960 for every variant."
+      content="Ice Skate, Angry, Risky, Dark, Superchess, Guilty and Greedy Chess: play a friend online or the bot, with Chess960 for every variant."
     />
     <meta property="og:url" content="https://www.druewilding.com/chess/game" />
     <meta property="og:image" content="https://www.druewilding.com/chess/assets/images/og-image.jpg" />
@@ -22,7 +22,7 @@
     <meta property="og:image:height" content="630" />
     <meta
       property="og:image:alt"
-      content="A Superchess board beside the six variants: Ice Skate, Angry, Risky, Dark, Superchess and Guilty Chess"
+      content="A Superchess board beside the seven variants: Ice Skate, Angry, Risky, Dark, Superchess, Guilty and Greedy Chess"
     />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
@@ -393,13 +393,20 @@
         if (isBotMode) saveBotGame();
       }
 
-      function goToPosition(index) {
-        if (index < 0 || index >= positionSnapshots.length) return;
-
+      // Drop a move that's being chosen or confirmed, because the position it was
+      // for is changing or the game's over: playing it now would rewind the game
+      function cancelUnfinishedMove() {
+        ui.closeChoiceDialog();
         if (ui.pendingMoveConfirm) {
           ui.cancelPendingMove();
           document.getElementById("confirm-move-bar").hidden = true;
         }
+      }
+
+      function goToPosition(index) {
+        if (index < 0 || index >= positionSnapshots.length) return;
+
+        cancelUnfinishedMove();
 
         const fromIndex = reviewIndex !== null ? reviewIndex : positionSnapshots.length - 1;
         const step = index - fromIndex;
@@ -471,6 +478,7 @@
       }
 
       function exitReview() {
+        cancelUnfinishedMove();
         reviewIndex = null;
         engine.deserialize(positionSnapshots[positionSnapshots.length - 1]);
         isMyTurn = engine.turn === myColor && !engine.gameOver;
@@ -612,8 +620,10 @@
             const moves = engine.getLegalMoves(rank, file);
             for (const move of moves) {
               // In Superchess, allow Amazon promotion; otherwise, only queen
+              // (Greedy Chess: becoming a captured piece isn't a pawn's promotion)
               if (
                 move.promotion &&
+                !move.greedy &&
                 ((gameVariant.startsWith("superchess") && move.promotion !== "amazon" && move.promotion !== "queen") ||
                   (!gameVariant.startsWith("superchess") && move.promotion !== "queen"))
               )
@@ -631,6 +641,9 @@
                   score += PIECE_VALUES[target.type] || 0;
                 }
               }
+
+              // Greedy Chess: what it gains by becoming the captured piece
+              if (move.greedy) score += PIECE_VALUES[move.promotion] - PIECE_VALUES[piece.type];
 
               // En passant — destination square is empty, but a pawn is captured
               if (move.enPassant) score += 2;
@@ -741,21 +754,12 @@
           chosen = bestMoves[Math.floor(Math.random() * bestMoves.length)];
         }
 
-        // Detect pawn promotion; use the move's promotion property (already filtered above)
-        const movingPiece = engine.getPiece(chosen.fromRank, chosen.fromFile);
-        let promotion = null;
-        if (movingPiece && movingPiece.type === "pawn") {
-          if ((botColor === "white" && chosen.toRank === 0) || (botColor === "black" && chosen.toRank === 7)) {
-            promotion = chosen.promotion || null;
-          }
-        }
-
         engine.makeMove(
           chosen.fromRank,
           chosen.fromFile,
           chosen.toRank,
           chosen.toFile,
-          promotion,
+          chosen.promotion,
           chosen.castling ?? null
         );
         syncSnapshots();
@@ -999,11 +1003,7 @@
             isMyTurn = engine.turn === myColor && !engine.gameOver;
             ui.interactive = isMyTurn;
 
-            // Cancel any stale pending confirm
-            if (ui.pendingMoveConfirm) {
-              ui.cancelPendingMove();
-              document.getElementById("confirm-move-bar").hidden = true;
-            }
+            cancelUnfinishedMove();
 
             const newMoveCount = engine.moveHistory.length;
             const isOpponentMove =
@@ -1555,6 +1555,7 @@
             // live one, and mark its snapshot as over so going back to it after
             // reviewing still shows the result
             if (reviewIndex !== null) exitReview();
+            cancelUnfinishedMove();
             engine.gameOver = true;
             engine.result = myColor === "white" ? "black" : "white";
             engine.resultReason = "resignation";

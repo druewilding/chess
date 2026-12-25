@@ -933,6 +933,18 @@
     gap: var(--klods-space-3);
   }
 
+  /* Greedy Chess: the question above, the two pieces side by side below */
+  .greedy-dialog {
+    flex-flow: row wrap;
+    justify-content: center;
+    gap: var(--klods-space-3);
+  }
+
+  .greedy-dialog .castling-disambiguation-label {
+    flex-basis: 100%;
+    text-align: center;
+  }
+
   .castling-disambiguation-label {
     font-size: clamp(11px, 3vw, 14px);
     font-weight: 600;

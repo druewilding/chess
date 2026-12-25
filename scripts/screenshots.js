@@ -70,6 +70,7 @@ function startingPieces(backRank = BACK_RANK) {
 
 // One entry per image. Each shot either plays `moves` (from–to pairs, white
 // first, ending with white to move, and "=amazon" after a promotion) or sets up `pieces`, then selects `select`.
+// `target` is then clicked too, to open the choice a move there gives (Greedy Chess).
 // A shot with `crop` (the top-left and bottom-right squares, e.g. "a3:c1") is an
 // icon: just those squares, without coordinates.
 const SHOTS = [
@@ -121,6 +122,14 @@ const SHOTS = [
     select: "d5",
   },
   {
+    file: "greedy-chess.webp",
+    variant: "greedy",
+    // Black defended the queen, but the knight can take it and become a queen
+    moves: ["e2e4", "d7d5", "e4d5", "d8d5", "b1c3", "g8f6"],
+    select: "c3",
+    target: "d5",
+  },
+  {
     file: "chess-960.webp",
     variant: "iceskate-960",
     // A shuffled back rank
@@ -165,6 +174,14 @@ const SHOTS = [
     variant: "guilty",
     // The guilty pawn can't take either of the black pawns
     pieces: { b2: "guilty white pawn", a3: "black pawn", c3: "black pawn", e1: "white king", e8: "black king" },
+    select: "b2",
+    crop: "a3:c1",
+  },
+  {
+    file: "icons/greedy.webp",
+    variant: "greedy",
+    // The pawn can take the queen, and become one
+    pieces: { b2: "white pawn", c3: "black queen", h1: "white king", e8: "black king" },
     select: "b2",
     crop: "a3:c1",
   },
@@ -236,8 +253,8 @@ async function takeShot(browser, shot) {
   if (!styled) throw new Error(`${shot.file}: klods-css didn't load from the CDN, so the page is unstyled`);
 
   await setUpPosition(page, shot);
-  if (shot.select) {
-    const { rank, file } = square(shot.select);
+  for (const name of [shot.select, shot.target].filter(Boolean)) {
+    const { rank, file } = square(name);
     await page.click(`#chess-board .square[data-rank="${rank}"][data-file="${file}"]`);
   }
 

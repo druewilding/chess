@@ -53,6 +53,8 @@ The script starts its own server on port 3848, opens a bot game for each shot, s
    },
    ```
 
+   If the rule is a choice made on capturing, add `target`, the square to click after `select`, to show its dialog (see the Greedy Chess shot).
+
    A promotion goes after `=`: `"b7a8=amazon"` (see the Superchess shot). Only give `pieces` instead of `moves` for a board no game could reach in a few moves, such as Chess960's starting position.
 
 3. Pick a position from a game someone could really play, that shows the variant's rule as clearly as possible:
@@ -87,7 +89,7 @@ The script starts its own server on port 3848, opens a bot game for each shot, s
 
 `assets/images/og-image.jpg` is the picture a link to the site shows in chats and on social media (the `og:image` in each page's head). It's `scripts/og-image.html` at 1200×630: the Superchess screenshot beside the name and every variant in `VARIANTS` with its icon, on the dark theme. It's JPEG, as not every site shows WebP, at about 100 KB.
 
-It's made from the other images, so `npm run screenshots` takes it last, and `npm run screenshots -- og` takes only it. Retake it when a variant is added (it lists them all), or when the screenshots, icons or design change. Check the text all fits, with the six variants in two columns.
+It's made from the other images, so `npm run screenshots` takes it last, and `npm run screenshots -- og` takes only it. Retake it when a variant is added (it lists them all), or when the screenshots, icons or design change. Check the text all fits, with the seven variants in two columns.
 
 ## Checking them
 
