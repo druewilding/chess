@@ -54,6 +54,8 @@ Firebase strips `null` from arrays and may convert arrays to objects with numeri
 
 Moves are staged in `pendingMoveConfirm` before execution. `getVisualPiece()` shows the piece at its destination during preview. `updateCapturedPieces()` adjusts the display to reflect the pending capture/promotion. The `castling`, `enPassant`, and `promotion` properties must all be preserved on the pending object.
 
+The promotion, greedy and castling dialogs come before that, and hold a move for the position they were opened on. Anything that changes the position or ends the game must call `cancelUnfinishedMove()` in `game.html`, which closes an open dialog (`ui.closeChoiceDialog()`) and drops a pending move. Otherwise the move could still be played on an old position, and sent to Firebase, rewinding the game.
+
 ### En passant
 
 The captured pawn sits on `(fromRank, toFile)` — not the destination square. `makeMove()` removes it from that square explicitly after the moving pawn has been placed. In `getVisualPiece()` the captured pawn must be hidden at `(fromRank, toFile)` during pending-move preview. In `updateCapturedPieces()` the pending capture is also read from `(fromRank, toFile)` rather than the destination.

@@ -393,13 +393,20 @@
         if (isBotMode) saveBotGame();
       }
 
-      function goToPosition(index) {
-        if (index < 0 || index >= positionSnapshots.length) return;
-
+      // Drop a move that's being chosen or confirmed, because the position it was
+      // for is changing or the game's over: playing it now would rewind the game
+      function cancelUnfinishedMove() {
+        ui.closeChoiceDialog();
         if (ui.pendingMoveConfirm) {
           ui.cancelPendingMove();
           document.getElementById("confirm-move-bar").hidden = true;
         }
+      }
+
+      function goToPosition(index) {
+        if (index < 0 || index >= positionSnapshots.length) return;
+
+        cancelUnfinishedMove();
 
         const fromIndex = reviewIndex !== null ? reviewIndex : positionSnapshots.length - 1;
         const step = index - fromIndex;
@@ -471,6 +478,7 @@
       }
 
       function exitReview() {
+        cancelUnfinishedMove();
         reviewIndex = null;
         engine.deserialize(positionSnapshots[positionSnapshots.length - 1]);
         isMyTurn = engine.turn === myColor && !engine.gameOver;
@@ -995,11 +1003,7 @@
             isMyTurn = engine.turn === myColor && !engine.gameOver;
             ui.interactive = isMyTurn;
 
-            // Cancel any stale pending confirm
-            if (ui.pendingMoveConfirm) {
-              ui.cancelPendingMove();
-              document.getElementById("confirm-move-bar").hidden = true;
-            }
+            cancelUnfinishedMove();
 
             const newMoveCount = engine.moveHistory.length;
             const isOpponentMove =
@@ -1551,6 +1555,7 @@
             // live one, and mark its snapshot as over so going back to it after
             // reviewing still shows the result
             if (reviewIndex !== null) exitReview();
+            cancelUnfinishedMove();
             engine.gameOver = true;
             engine.result = myColor === "white" ? "black" : "white";
             engine.resultReason = "resignation";

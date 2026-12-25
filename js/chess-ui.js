@@ -13,6 +13,7 @@ export class ChessUI {
     this.legalMoves = [];
     this.lastMove = null;
     this.pendingPromotion = null;
+    this.choiceDialog = null; // the open promotion, greedy or castling dialog
     this.confirmMove = options.confirmMove !== undefined ? options.confirmMove : true;
     this.pendingMoveConfirm = null;
     this.onPendingMoveChange = options.onPendingMoveChange || null;
@@ -763,6 +764,20 @@ export class ChessUI {
     if (this.onPendingMoveChange) this.onPendingMoveChange(null);
   }
 
+  // Show a dialog asking what a move should be: a promotion, a greedy capture, or castling
+  openChoiceDialog(overlay) {
+    this.choiceDialog = overlay;
+    this.boardEl.parentElement.appendChild(overlay);
+  }
+
+  // Close it without moving. Also needed whenever the position changes behind it:
+  // its choices are only for the position it was opened on.
+  closeChoiceDialog() {
+    this.choiceDialog?.remove();
+    this.choiceDialog = null;
+    this.pendingPromotion = null;
+  }
+
   showCastlingDisambiguationDialog(toRank, toFile, castlingMove, regularMove) {
     const fromRank = this.selectedSquare.rank;
     const fromFile = this.selectedSquare.file;
@@ -789,7 +804,7 @@ export class ChessUI {
       btn.className = "promotion-choice castling-choice";
       btn.textContent = text;
       btn.addEventListener("click", () => {
-        overlay.remove();
+        this.closeChoiceDialog();
         if (this.confirmMove) {
           this.pendingMoveConfirm = {
             fromRank,
@@ -810,10 +825,10 @@ export class ChessUI {
 
     overlay.appendChild(dialog);
     overlay.addEventListener("click", (e) => {
-      if (e.target === overlay) overlay.remove();
+      if (e.target === overlay) this.closeChoiceDialog();
     });
 
-    this.boardEl.parentElement.appendChild(overlay);
+    this.openChoiceDialog(overlay);
   }
 
   showPromotionDialog(toRank, toFile) {
@@ -855,8 +870,7 @@ export class ChessUI {
       img.style.height = "100%";
       btn.appendChild(img);
       btn.addEventListener("click", () => {
-        overlay.remove();
-        this.pendingPromotion = null;
+        this.closeChoiceDialog();
         if (this.confirmMove) {
           this.pendingMoveConfirm = { fromRank, fromFile, toRank, toFile, promotion };
           if (this.onPendingMoveChange) this.onPendingMoveChange(this.pendingMoveConfirm);
@@ -871,12 +885,11 @@ export class ChessUI {
     overlay.appendChild(dialog);
     overlay.addEventListener("click", (e) => {
       if (e.target === overlay) {
-        overlay.remove();
-        this.pendingPromotion = null;
+        this.closeChoiceDialog();
       }
     });
 
-    this.boardEl.parentElement.appendChild(overlay);
+    this.openChoiceDialog(overlay);
   }
 
   // Apply a move from remote (already validated)
