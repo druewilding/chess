@@ -42,6 +42,12 @@ Like regular chess, except a piece that makes a capture becomes guilty, marked w
 
 ![Guilty Chess](assets/images/guilty-chess.webp)
 
+### Greedy Chess
+
+Like regular chess, except when a piece captures, it can become the piece it took: a pawn that takes a queen can be a queen straight away. You choose each time, and are only asked when the captured piece is worth at least as much as yours. Kings can capture but always stay kings, and a pawn that captures its way to the last rank promotes as usual. Luna's idea.
+
+![Greedy Chess](assets/images/greedy-chess.webp)
+
 ### Chess960
 
 All variants have a **Chess960** (Fischer Random) mode, where the back rank pieces are shuffled into one of 960 possible starting positions.
@@ -94,25 +100,26 @@ All variants have a **Chess960** (Fischer Random) mode, where the back rank piec
 
 ### Unit tests (Vitest)
 
-Tests are written with [Vitest](https://vitest.dev/) and live in the `tests/` directory. They cover all six variants: standard chess, Ice Skate, Angry, Dark, Superchess, and Risky.
+Tests are written with [Vitest](https://vitest.dev/) and live in the `tests/` directory. They cover standard chess and every variant.
 
 ```bash
 npm test            # single run
 npm run test:watch  # watch mode
 ```
 
-| File                       | What's tested                                                                     |
-| -------------------------- | --------------------------------------------------------------------------------- |
-| `tests/standard.test.js`   | Captures, castling, en passant, promotion, stalemate, notation, draws             |
-| `tests/angry.test.js`      | Friendly captures, capture accounting, `*` notation, checkmate cases              |
-| `tests/dark.test.js`       | Rules parity with standard, Scholar's mate, castling, en passant                  |
-| `tests/iceskate.test.js`   | Forced maximum slide, check-blocking exception, captures                          |
-| `tests/superchess.test.js` | Amazon promotion, amazon movement (queen + knight), checkmate                     |
-| `tests/risky.test.js`      | No check/pin rules, king capture, point scoring, castling through check, notation |
-| `tests/guilty.test.js`     | Becoming guilty, what a guilty piece can't do, absolving by bishops               |
-| `tests/variants.test.js`   | The variant list, and checks every variant gets (opening, saving, Chess960)       |
-| `tests/past-games.test.js` | Keeping the last 10 games, removing them, describing results                      |
-| `tests/replay.test.js`     | Links to finished games: endings, promotions, Chess960 castling, broken links     |
+| File                       | What's tested                                                                      |
+| -------------------------- | ---------------------------------------------------------------------------------- |
+| `tests/standard.test.js`   | Captures, castling, en passant, promotion, stalemate, notation, draws              |
+| `tests/angry.test.js`      | Friendly captures, capture accounting, `*` notation, checkmate cases               |
+| `tests/dark.test.js`       | Rules parity with standard, Scholar's mate, castling, en passant                   |
+| `tests/iceskate.test.js`   | Forced maximum slide, check-blocking exception, captures                           |
+| `tests/superchess.test.js` | Amazon promotion, amazon movement (queen + knight), checkmate                      |
+| `tests/risky.test.js`      | No check/pin rules, king capture, point scoring, castling through check, notation  |
+| `tests/greedy.test.js`     | Becoming the captured piece, when there's a choice, captures and material, sharing |
+| `tests/guilty.test.js`     | Becoming guilty, what a guilty piece can't do, absolving by bishops                |
+| `tests/variants.test.js`   | The variant list, and checks every variant gets (opening, saving, Chess960)        |
+| `tests/past-games.test.js` | Keeping the last 10 games, removing them, describing results                       |
+| `tests/replay.test.js`     | Links to finished games: endings, promotions, Chess960 castling, broken links      |
 
 Replay tests in `tests/replays/` drive the engine through full recorded games and verify capture accounting at every move.
 

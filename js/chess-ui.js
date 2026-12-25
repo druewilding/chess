@@ -585,7 +585,7 @@ export class ChessUI {
       const isLegalTarget = this.legalMoves.some((m) => m.rank === rank && m.file === file);
 
       if (isLegalTarget) {
-        // Check if this is a promotion move
+        // Check if this is a promotion move, or could be a greedy one (Greedy Chess)
         const promotionMove = this.legalMoves.find((m) => m.rank === rank && m.file === file && m.promotion);
         if (promotionMove) {
           this.showPromotionDialog(rank, file);
@@ -830,10 +830,21 @@ export class ChessUI {
     const dialog = document.createElement("div");
     dialog.className = `promotion-dialog${color === "black" ? " promotion-dialog--black" : ""}`;
 
-    const pieces = ["queen", "rook", "bishop", "knight"];
-    // If Superchess, add Amazon as a promotion option
-    if (this.engine.superchess) pieces.unshift("amazon");
-    for (const pieceType of pieces) {
+    // What the piece can be after the move: the promotions, or in Greedy Chess,
+    // what it is now (no promotion) or the piece it's capturing
+    const mover = this.engine.getPiece(fromRank, fromFile);
+    const promotions = this.legalMoves
+      .filter((m) => m.rank === toRank && m.file === toFile)
+      .map((m) => m.promotion || null);
+    if (promotions.includes(null)) {
+      dialog.classList.add("greedy-dialog");
+      const label = document.createElement("div");
+      label.className = "castling-disambiguation-label";
+      label.textContent = `Stay a ${mover.type} or become a ${promotions.find(Boolean)}?`;
+      dialog.appendChild(label);
+    }
+    for (const promotion of promotions) {
+      const pieceType = promotion ?? mover.type;
       const btn = document.createElement("button");
       btn.className = "promotion-choice";
       const img = document.createElement("img");
@@ -847,11 +858,11 @@ export class ChessUI {
         overlay.remove();
         this.pendingPromotion = null;
         if (this.confirmMove) {
-          this.pendingMoveConfirm = { fromRank, fromFile, toRank, toFile, promotion: pieceType };
+          this.pendingMoveConfirm = { fromRank, fromFile, toRank, toFile, promotion };
           if (this.onPendingMoveChange) this.onPendingMoveChange(this.pendingMoveConfirm);
           this.render();
         } else {
-          this.executeMove(fromRank, fromFile, toRank, toFile, pieceType);
+          this.executeMove(fromRank, fromFile, toRank, toFile, promotion);
         }
       });
       dialog.appendChild(btn);
@@ -960,8 +971,8 @@ export class ChessUI {
         blackCaptures = [...this.engine.capturedPieces.black];
         const opponentCaptures = opponentColor === "white" ? whiteCaptures : blackCaptures;
         const promoterCaptures = promoterColor === "white" ? whiteCaptures : blackCaptures;
-        // Opponent gains the promoting pawn
-        opponentCaptures.push("pawn");
+        // Opponent gains the promoting pawn (or in Greedy Chess, the piece that's changing)
+        opponentCaptures.push(movingPiece.type);
         // Determine whether the opponent genuinely captured one of the promoter's
         // pieces of this type (uses the shared engine helper so engine and UI
         // never drift apart).

@@ -89,6 +89,7 @@ export function parseAlgebraic(engine, notation) {
       for (const move of moves) {
         if (move.rank !== targetRank || move.file !== targetFile) continue;
         if (promotion && move.promotion !== promotion) continue;
+        if (!promotion && move.greedy) continue; // Greedy Chess: only become the captured piece with "=Q"
         if (!promotion && move.promotion && move.promotion !== "queen") continue; // default to queen
         candidates.push({
           fromRank: r,

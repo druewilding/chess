@@ -13,6 +13,8 @@ import { VARIANTS } from "./variants.js";
 // - guilty: a piece that captures becomes guilty (`piece.guilty`), and can't
 //   capture or give check until a bishop absolves it (landing, doesPieceAttack,
 //   updateGuilt)
+// - greedy: a piece can become the piece it captures (addGreedyMoves). The move
+//   has the new type as its `promotion`, like a pawn's, and `greedy: true`
 const VARIANT_IDS = VARIANTS.map((variant) => variant.id);
 
 const DIAGONALS = [
@@ -259,7 +261,7 @@ export class ChessEngine {
       if (captured) scores[captured.color] -= PIECE_VALUES[captured.type] || 0;
       const mover = this.getPiece(pending.fromRank, pending.fromFile);
       if (mover && pending.promotion) {
-        scores[mover.color] += (PIECE_VALUES[pending.promotion] || 0) - PIECE_VALUES.pawn;
+        scores[mover.color] += (PIECE_VALUES[pending.promotion] || 0) - (PIECE_VALUES[mover.type] || 0);
       }
     }
     return scores;
@@ -312,7 +314,23 @@ export class ChessEngine {
       legalMoves = legalMoves.filter((m) => endpoints.has(`${m.rank},${m.file}`));
     }
 
-    return legalMoves;
+    return this.greedy ? this.addGreedyMoves(piece, legalMoves) : legalMoves;
+  }
+
+  /**
+   * Greedy Chess: after each capture, add the same move with the piece becoming
+   * the type it captures, if that's a different type worth at least as much.
+   * Kings stay kings, and a pawn reaching the last rank promotes as usual.
+   * What a piece becomes can't expose its own king, so `moves` are already legal.
+   */
+  addGreedyMoves(piece, moves) {
+    if (piece.type === "king") return moves;
+    return moves.flatMap((move) => {
+      const target = this.board[move.rank][move.file];
+      if (!target || move.promotion || target.type === piece.type) return [move];
+      if (PIECE_VALUES[target.type] < PIECE_VALUES[piece.type]) return [move];
+      return [move, { ...move, promotion: target.type, greedy: true }];
+    });
   }
 
   getIceskateEndpointSet(rank, file, color, pieceType) {
@@ -860,7 +878,8 @@ export class ChessEngine {
   }
 
   // Count how many of a player's pieces of a given type have been genuinely
-  // captured by the opponent (as opposed to entries in the capture list that
+  // captured by the opponent, or in Greedy Chess, have become another type
+  // (which puts them in the opponent's capture list too) (as opposed to entries in the capture list that
   // were self-credited from the opponent's own promotions).
   //
   // genuineCaptured = (pieces the player ever had) − (pieces still on board)
@@ -956,6 +975,9 @@ export class ChessEngine {
     const legalMoves = this.getLegalMoves(fromRank, fromFile);
     const matchingMove = legalMoves.find((m) => {
       if (m.rank !== toRank || m.file !== toFile) return false;
+      // Greedy Chess: only become the captured piece when asked to, and only that piece
+      if (m.greedy) return m.promotion === promotion;
+      if (this.greedy && promotion && !m.promotion) return false;
       if (m.promotion && promotion) return m.promotion === promotion;
       if (m.promotion && !promotion) return m.promotion === "queen"; // default
       // Disambiguate castling when caller specifies a preference
@@ -1025,7 +1047,8 @@ export class ChessEngine {
       const promoType = matchingMove.promotion;
 
       // The promoting pawn leaves the board → opponent "gains" a pawn.
-      this.capturedPieces[opponent].push("pawn");
+      // (In Greedy Chess it can be any piece, becoming the one it captured.)
+      this.capturedPieces[opponent].push(piece.type);
 
       // Determine whether the opponent genuinely captured one of the promoter's
       // pieces of this type. If so, the promoted piece "comes back" from their

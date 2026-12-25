@@ -6,8 +6,9 @@
 //
 // - variant key: as in js/variants.js, e.g. "guilty" or "risky-960"
 // - back rank: white's back rank for Chess960, e.g. "RKNBBQNR", or "-"
-// - moves: each move's from and to squares, then a promotion (Q, R, B, N, A) or
-//   castling (k or q, for the king's or queen's side), e.g. "e2e4e7e5e1g1ke7e8Q".
+// - moves: each move's from and to squares, then a promotion (Q, R, B, N, A,
+//   or in Greedy Chess, the piece any piece became) or castling (k or q, for the
+//   king's or queen's side), e.g. "e2e4e7e5e1g1ke7e8Q".
 //   Neither is a file letter, so the moves need nothing between them
 // - ending: how the game ended, if it wasn't a move: "white-resigned",
 //   "black-resigned" or "draw-agreed", or "-"
