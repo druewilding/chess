@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.7.0](https://github.com/druewilding/chess/compare/v1.6.0...v1.7.0) (2026-12-26)
+
+
+### Features
+
+* Always offer the choice to become the captured piece in Greedy Chess ([#77](https://github.com/druewilding/chess/issues/77)) ([d88a7b3](https://github.com/druewilding/chess/commit/d88a7b374dfcef3816725aee75e7439c442663f3))
+
 ## [1.6.0](https://github.com/druewilding/chess/compare/v1.5.0...v1.6.0) (2026-12-25)
 
 
