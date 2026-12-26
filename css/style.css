@@ -976,6 +976,8 @@
   }
 
   .promotion-dialog {
+    position: relative; /* for its × */
+    max-width: calc(100% - 40px); /* room for the × at its corner */
     display: flex;
     flex-direction: column;
     gap: var(--klods-space-2);
@@ -1005,6 +1007,37 @@
   .promotion-choice:hover {
     background: #e8cfa0;
     border-color: var(--klods-color-accent);
+  }
+
+  /* The × on a choice or the game over box */
+  .dialog-close {
+    position: absolute;
+    top: var(--klods-space-3);
+    right: var(--klods-space-3);
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: var(--klods-color-surface-2);
+    color: var(--klods-color-fg);
+    font-size: 16px;
+    box-shadow: var(--klods-shadow-md);
+    cursor: pointer;
+  }
+
+  .dialog-close:hover {
+    background: var(--klods-color-danger);
+    color: #fff;
+  }
+
+  /* On the dialog's corner, half outside it so it doesn't cover a choice */
+  .choice-cancel {
+    top: -18px;
+    right: -18px;
   }
 
   .castling-disambiguation-dialog {
@@ -1207,6 +1240,7 @@
   }
 
   .game-over-content {
+    position: relative; /* for its × */
     width: min(28rem, 100%);
     padding: var(--klods-space-6);
     background: var(--klods-color-bg);

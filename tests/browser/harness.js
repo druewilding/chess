@@ -98,8 +98,19 @@ function liveMoveCount() {
 
 /** Delete a test game. The database rules let anyone write a game, so this needs no sign-in. */
 async function deleteGame(databaseURL, gameCode) {
-  const response = await fetch(`${databaseURL}/games/${gameCode}.json`, { method: "DELETE" });
-  if (!response.ok) throw new Error(`Couldn't delete test game ${gameCode}: ${response.status}`);
+  // Try again if the connection drops, so the game isn't left in the live database
+  let problem;
+  for (let attempt = 1; attempt <= 4; attempt++) {
+    try {
+      const response = await fetch(`${databaseURL}/games/${gameCode}.json`, { method: "DELETE" });
+      if (response.ok) return;
+      problem = response.status;
+    } catch (error) {
+      problem = error.cause ?? error;
+    }
+    if (attempt < 4) await new Promise((resolve) => setTimeout(resolve, attempt * 1000));
+  }
+  throw new Error(`Couldn't delete test game ${gameCode}: ${problem}`);
 }
 
 // ── TwoPlayerGame ────────────────────────────────────────────────────

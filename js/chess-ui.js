@@ -808,9 +808,29 @@ export class ChessUI {
   }
 
   // Show a dialog asking what a move should be: a promotion, a greedy capture, levelling up, or castling
+  // It can be cancelled with its ×, a click outside it, or Esc (handled in game.html)
   openChoiceDialog(overlay) {
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.className = "dialog-close choice-cancel";
+    cancel.textContent = "✕";
+    cancel.title = "Cancel move";
+    cancel.setAttribute("aria-label", "Cancel move");
+    cancel.addEventListener("click", () => this.cancelChoice());
+    overlay.firstElementChild.appendChild(cancel);
+    overlay.addEventListener("click", (e) => {
+      if (e.target === overlay) this.cancelChoice();
+    });
+
     this.choiceDialog = overlay;
     this.boardEl.parentElement.appendChild(overlay);
+  }
+
+  // Give up the move it's asking about: nothing moves, and the piece is deselected
+  cancelChoice() {
+    if (!this.choiceDialog) return;
+    this.closeChoiceDialog();
+    this.clearSelection();
   }
 
   // Close it without moving. Also needed whenever the position changes behind it:
@@ -867,10 +887,6 @@ export class ChessUI {
     }
 
     overlay.appendChild(dialog);
-    overlay.addEventListener("click", (e) => {
-      if (e.target === overlay) this.closeChoiceDialog();
-    });
-
     this.openChoiceDialog(overlay);
   }
 
@@ -929,12 +945,6 @@ export class ChessUI {
     }
 
     overlay.appendChild(dialog);
-    overlay.addEventListener("click", (e) => {
-      if (e.target === overlay) {
-        this.closeChoiceDialog();
-      }
-    });
-
     this.openChoiceDialog(overlay);
   }
 

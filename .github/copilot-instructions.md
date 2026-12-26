@@ -57,7 +57,7 @@ Firebase strips `null` from arrays and may convert arrays to objects with numeri
 
 Moves are staged in `pendingMoveConfirm` before execution. `getVisualPiece()` shows the piece at its destination during preview. `updateCapturedPieces()` adjusts the display to reflect the pending capture/promotion. The `castling`, `enPassant`, and `promotion` properties must all be preserved on the pending object.
 
-The promotion, greedy, level-up and castling dialogs come before that, and hold a move for the position they were opened on. Anything that changes the position or ends the game must call `cancelUnfinishedMove()` in `game.html`, which closes an open dialog (`ui.closeChoiceDialog()`) and drops a pending move. Otherwise the move could still be played on an old position, and sent to Firebase, rewinding the game.
+The promotion, greedy, level-up and castling dialogs come before that, and hold a move for the position they were opened on. Anything that changes the position or ends the game must call `cancelUnfinishedMove()` in `game.html`, which closes an open dialog (`ui.closeChoiceDialog()`) and drops a pending move. Otherwise the move could still be played on an old position, and sent to Firebase, rewinding the game. `openChoiceDialog()` gives each of them an × and lets a click outside cancel it; Esc is in `game.html`'s key handler. All three call `ui.cancelChoice()`, which also deselects the piece, so open any new choice dialog with `openChoiceDialog()` and it can be cancelled too. The game over box closes with its × or Esc too (`closeGameOver()`). The key handler ignores keys while a real `<dialog>` is open on top.
 
 ### En passant
 
