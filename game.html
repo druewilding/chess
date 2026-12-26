@@ -6,7 +6,7 @@
     <title>Chess Variants</title>
     <meta
       name="description"
-      content="Ice Skate, Angry, Risky, Dark, Superchess, Guilty and Greedy Chess: play a friend online or the bot, with Chess960 for every variant."
+      content="Ice Skate, Angry, Risky, Dark, Superchess, Guilty, Greedy and Level-Up Chess: play a friend online or the bot, with Chess960 for every variant."
     />
     <!-- How a link to the page looks when it's shared. The image is made by npm run screenshots -- og -->
     <meta property="og:type" content="website" />
@@ -14,7 +14,7 @@
     <meta property="og:title" content="Chess variants" />
     <meta
       property="og:description"
-      content="Ice Skate, Angry, Risky, Dark, Superchess, Guilty and Greedy Chess: play a friend online or the bot, with Chess960 for every variant."
+      content="Ice Skate, Angry, Risky, Dark, Superchess, Guilty, Greedy and Level-Up Chess: play a friend online or the bot, with Chess960 for every variant."
     />
     <meta property="og:url" content="https://www.druewilding.com/chess/game" />
     <meta property="og:image" content="https://www.druewilding.com/chess/assets/images/og-image.jpg" />
@@ -22,7 +22,7 @@
     <meta property="og:image:height" content="630" />
     <meta
       property="og:image:alt"
-      content="A Superchess board beside the seven variants: Ice Skate, Angry, Risky, Dark, Superchess, Guilty and Greedy Chess"
+      content="A Superchess board beside the eight variants: Ice Skate, Angry, Risky, Dark, Superchess, Guilty, Greedy and Level-Up Chess"
     />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
@@ -620,17 +620,17 @@
             const moves = engine.getLegalMoves(rank, file);
             for (const move of moves) {
               // In Superchess, allow Amazon promotion; otherwise, only queen
-              // (Greedy Chess: becoming a captured piece isn't a pawn's promotion)
+              // (Greedy and Level-Up Chess: a piece becoming another isn't a pawn's promotion)
               if (
                 move.promotion &&
-                !move.greedy &&
+                !move.optional &&
                 ((gameVariant.startsWith("superchess") && move.promotion !== "amazon" && move.promotion !== "queen") ||
                   (!gameVariant.startsWith("superchess") && move.promotion !== "queen"))
               )
                 continue;
 
               // Greedy Chess: the bot never becomes a piece worth less
-              if (move.greedy && PIECE_VALUES[move.promotion] < PIECE_VALUES[piece.type]) continue;
+              if (move.optional && PIECE_VALUES[move.promotion] < PIECE_VALUES[piece.type]) continue;
 
               let score = 0;
 
@@ -645,8 +645,8 @@
                 }
               }
 
-              // Greedy Chess: what it gains by becoming the captured piece
-              if (move.greedy) score += PIECE_VALUES[move.promotion] - PIECE_VALUES[piece.type];
+              // Greedy and Level-Up Chess: what it gains by becoming another piece
+              if (move.optional) score += PIECE_VALUES[move.promotion] - PIECE_VALUES[piece.type];
 
               // En passant — destination square is empty, but a pawn is captured
               if (move.enPassant) score += 2;

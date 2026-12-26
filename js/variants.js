@@ -101,6 +101,21 @@ export const VARIANTS = [
     screenshot: "assets/images/greedy-chess.webp",
     icon: "assets/images/icons/greedy.webp",
   },
+  {
+    id: "levelup",
+    name: "Level-Up Chess",
+    tagline: "A piece that captures twice can upgrade",
+    by: "Luna",
+    colour: ["#4d6b0c", "#a9cf4a"],
+    rules: `Like regular chess, except pieces can <strong>level up</strong> by capturing. A piece's first capture earns it
+      a <strong>+1</strong> marker, and when it captures again, it can move up a level: a pawn becomes a bishop or a
+      knight, then a rook, then a queen, and finally an <strong>Amazon</strong>, a queen and a knight in one. You choose
+      each time: if you don't level up, the marker goes up to +2 and so on, and you can level up on a later capture. A
+      piece that levels up starts counting again from nothing. Pawns promote as usual on the last rank, and start again
+      too. Kings can capture, but never level up.`,
+    screenshot: "assets/images/level-up-chess.webp",
+    icon: "assets/images/icons/levelup.webp",
+  },
 ];
 
 export const CHESS960_RULES = `Also known as <strong>Fischer Random Chess</strong>. The back rank pieces are shuffled
