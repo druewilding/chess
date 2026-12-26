@@ -140,7 +140,9 @@ export function decodeReplay(engine, text) {
     const promotion = invert(PROMOTION_LETTERS)[suffix] ?? null;
     const piece = engine.getPiece(from.rank, from.file);
     // makeMove quietly plays a queen for a promotion with no piece named
-    if (piece?.type === "pawn" && (to.rank === 0 || to.rank === 7) && !promotion) {
+    // (Damage Chess: a pawn that only damages a piece there stays put, so it doesn't promote)
+    const hit = engine.hitBy({ fromRank: from.rank, fromFile: from.file, toRank: to.rank, toFile: to.file, castling });
+    if (piece?.type === "pawn" && (to.rank === 0 || to.rank === 7) && !promotion && !hit) {
       throw new BrokenLinkError(`No promotion for ${fromName}${toName}`);
     }
     if (engine.gameOver || !engine.makeMove(from.rank, from.file, to.rank, to.file, promotion, castling)) {

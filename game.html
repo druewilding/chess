@@ -6,7 +6,7 @@
     <title>Chess Variants</title>
     <meta
       name="description"
-      content="Ice Skate, Angry, Risky, Dark, Superchess, Guilty, Greedy and Level-Up Chess: play a friend online or the bot, with Chess960 for every variant."
+      content="Ice Skate, Angry, Risky, Dark, Superchess, Guilty, Greedy, Level-Up and Damage Chess: play a friend online or the bot, with Chess960 for every variant."
     />
     <!-- How a link to the page looks when it's shared. The image is made by npm run screenshots -- og -->
     <meta property="og:type" content="website" />
@@ -14,7 +14,7 @@
     <meta property="og:title" content="Chess variants" />
     <meta
       property="og:description"
-      content="Ice Skate, Angry, Risky, Dark, Superchess, Guilty, Greedy and Level-Up Chess: play a friend online or the bot, with Chess960 for every variant."
+      content="Ice Skate, Angry, Risky, Dark, Superchess, Guilty, Greedy, Level-Up and Damage Chess: play a friend online or the bot, with Chess960 for every variant."
     />
     <meta property="og:url" content="https://www.druewilding.com/chess/game" />
     <meta property="og:image" content="https://www.druewilding.com/chess/assets/images/og-image.jpg" />
@@ -22,7 +22,7 @@
     <meta property="og:image:height" content="630" />
     <meta
       property="og:image:alt"
-      content="A Superchess board beside the eight variants: Ice Skate, Angry, Risky, Dark, Superchess, Guilty, Greedy and Level-Up Chess"
+      content="A Superchess board beside the nine variants: Ice Skate, Angry, Risky, Dark, Superchess, Guilty, Greedy, Level-Up and Damage Chess"
     />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
@@ -445,7 +445,8 @@
                 move.to.file,
                 pieceType,
                 move.piece.color,
-                afterAnimation
+                afterAnimation,
+                move.hit
               );
               return;
             }
@@ -457,7 +458,8 @@
           if (history.length > 0) {
             const move = history[history.length - 1];
             // Dark Chess: skip enemy animations during review if game is still in progress
-            const suppressAnim = ui.dark && !liveGameOver && move.piece.color !== myColor;
+            // (Damage Chess: undoing a hit moves nothing)
+            const suppressAnim = move.hit || (ui.dark && !liveGameOver && move.piece.color !== myColor);
             if (!suppressAnim) {
               ui.animateMove(
                 move.to.rank,
@@ -640,6 +642,9 @@
                 if (target.color === botColor) {
                   // Friendly capture (angry chess) — penalize
                   score -= PIECE_VALUES[target.type] || 0;
+                } else if (move.hit) {
+                  // Damage Chess: half of what the damage is worth, as the piece can still get away
+                  score += (PIECE_VALUES[target.type] * move.hit) / engine.hitPoints({ type: target.type }) / 2;
                 } else {
                   score += PIECE_VALUES[target.type] || 0;
                 }
@@ -675,14 +680,16 @@
               }
 
               // --- Opening / positional heuristics ---
+              // (Damage Chess: a hit moves nothing, so none of these apply)
+              const relocates = !move.hit;
 
               // Center control: d4/e4/d5/e5 = +2, extended center (c3–f6 ring) = +1
               const toR = move.rank,
                 toF = move.file;
               const inCenter = (toR === 3 || toR === 4) && (toF === 3 || toF === 4);
               const inExtended = toR >= 2 && toR <= 5 && toF >= 2 && toF <= 5;
-              if (inCenter) score += 2;
-              else if (inExtended) score += 1;
+              if (relocates && inCenter) score += 2;
+              else if (relocates && inExtended) score += 1;
 
               // Prefer pawn two-square advance over one square
               if (piece.type === "pawn" && Math.abs(move.rank - rank) === 2) score += 1;
@@ -722,8 +729,8 @@
               }
 
               // Reward developing knights and bishops off the back rank
-              if (piece.type === "knight" && rank === backRank) score += 1;
-              if (piece.type === "bishop" && rank === backRank) score += 2;
+              if (relocates && piece.type === "knight" && rank === backRank) score += 1;
+              if (relocates && piece.type === "bishop" && rank === backRank) score += 2;
 
               // Discourage pointless king walks (castling already rewarded above)
               if (piece.type === "king" && !move.castling) score -= 3;
@@ -784,7 +791,8 @@
             lastMove.to.file,
             pieceType,
             lastMove.piece.color,
-            () => {}
+            () => {},
+            lastMove.hit
           );
         }
 
@@ -1034,7 +1042,8 @@
                   lastMove.to.file,
                   lastMove.piece.type,
                   lastMove.piece.color,
-                  () => {}
+                  () => {},
+                  lastMove.hit
                 );
               }
             } else {
@@ -1366,7 +1375,7 @@
           const { fromRank, fromFile, toRank, toFile, castling, enPassant, promotion } = ui.pendingMoveConfirm;
           const piece = engine.getPiece(fromRank, fromFile);
           if (piece) {
-            const capturedPiece = enPassant ? engine.getPiece(fromRank, toFile) : engine.getPiece(toRank, toFile);
+            const capturedPiece = engine.pieceCapturedBy(ui.pendingMoveConfirm);
             const isFriendlyCapture = capturedPiece && capturedPiece.color === piece.color;
             const { check, checkmate, stalemate, draw, kingCapture } = engine.previewMoveResult(
               fromRank,
@@ -1381,6 +1390,7 @@
               from: { rank: fromRank, file: fromFile },
               to: { rank: toRank, file: toFile },
               captured: capturedPiece,
+              hit: engine.hitBy(ui.pendingMoveConfirm),
               castling: castling || null,
               enPassant: enPassant || false,
               friendlyCapture: isFriendlyCapture || false,

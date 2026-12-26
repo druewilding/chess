@@ -71,6 +71,7 @@ Credits: `by: "Luna"` for a variant someone made up (Luna invents and plays vari
 - Give `chessFromPosition` both kings: material counts a king as 12, so the material checks refuse a position without one (except in Risky Chess).
 - In a FEN, `!` after a piece makes it guilty and `~` guilty and repenting by any bishop next to it (`"N!"`). `assertBoard` shows them the same way (`"wN~"`).
 - In Level-Up Chess, each `+` after a piece in a FEN is a capture it has made (`"N+"`), and `assertBoard` shows the count (`"wN+1"`).
+- In Damage Chess, each `-` after a piece in a FEN is a point of damage it has taken (`"q---"`), and `assertBoard` shows the total (`"bQ-3"`).
 - `tests/guilty.test.js` has a `position({ e1: "K", a5: "b~" })` helper, so positions read as squares instead of hand-counted FEN strings.
 - Notation must be unambiguous: if two pieces of the same type could reach the square, name the one moving (`Bbd3`).
 - When adding tests for a rule, break the rule in the engine for a moment to check the tests fail, then restore it.

@@ -19,6 +19,9 @@ export function parseSan(notation) {
   if (san === "O-O" || san === "0-0") return { castle: "king" };
   if (san === "O-O-O" || san === "0-0-0") return { castle: "queen" };
 
+  // --- Damage done (Damage Chess): "Nxd8-2" ---
+  san = san.replace(/-\d$/, "");
+
   // --- Promotion ---
   let promotion = null;
   const promoMatch = san.match(/=([QRBNKAP])$/i);

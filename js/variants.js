@@ -116,6 +116,23 @@ export const VARIANTS = [
     screenshot: "assets/images/level-up-chess.webp",
     icon: "assets/images/icons/levelup.webp",
   },
+  {
+    id: "damage",
+    name: "Damage Chess",
+    tagline: "Stronger pieces take more than one hit",
+    by: "Luna",
+    colour: ["#52606d", "#a3b4c4"],
+    rules: `Like regular chess, except stronger pieces can survive an attack. The red heart on each piece shows its
+      hit points, which are also the damage it does: a pawn has <strong>1</strong>, a knight or a bishop
+      <strong>2</strong>, a rook <strong>3</strong> and a queen <strong>4</strong>. If your piece attacks one with
+      more hit points than it has, it <strong>stays where it is</strong> and damages it instead of taking it.
+      Otherwise, it takes it as usual. A damaged piece's heart drains, and it hits more weakly too: a queen with 1 hit
+      point left only does 1 damage. Kings take anything in one go, and check and checkmate work as normal, but you
+      can't get out of check by only damaging the piece that's giving it. A pawn only promotes if it gets to the last
+      rank, not by damaging a piece there.`,
+    screenshot: "assets/images/damage-chess.webp",
+    icon: "assets/images/icons/damage.webp",
+  },
 ];
 
 export const CHESS960_RULES = `Also known as <strong>Fischer Random Chess</strong>. The back rank pieces are shuffled

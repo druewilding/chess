@@ -39,6 +39,7 @@ const ICON_STYLE = `
   .coord { display: none; }
   .square.legal-capture::after { --capture-corners: 80%; }
   .square.legal-move::after { width: 34%; height: 34%; }
+  .square.legal-hit::after { border-width: 5px; }
 `;
 
 const BACK_RANK = ["rook", "knight", "bishop", "queen", "king", "bishop", "knight", "rook"];
@@ -46,15 +47,17 @@ const BACK_RANK = ["rook", "knight", "bishop", "queen", "king", "bishop", "knigh
 /**
  * A board from a list of pieces: { e4: "white pawn", ... }. Empty squares are left
  * out. "guilty white knight" is a guilty piece, for Guilty Chess, and "+1 white
- * knight" one that has captured once, for Level-Up Chess.
+ * knight" one that has captured once, for Level-Up Chess. "-1 white knight" has
+ * taken a point of damage, for Damage Chess.
  */
 function board(pieces) {
   return Object.entries(pieces).map(([square, piece]) => {
     const words = piece.split(" ");
     const guilty = words[0] === "guilty";
     const captures = words[0].startsWith("+") ? Number(words[0]) : 0;
+    const damage = words[0].startsWith("-") ? -Number(words[0]) : 0;
     const [color, type] = words.slice(-2);
-    return { square, color, type, ...(guilty && { guilty }), ...(captures && { captures }) };
+    return { square, color, type, ...(guilty && { guilty }), ...(captures && { captures }), ...(damage && { damage }) };
   });
 }
 
@@ -139,6 +142,14 @@ const SHOTS = [
     select: "d4",
   },
   {
+    file: "damage-chess.webp",
+    variant: "damage",
+    // The knight on f7 has hit the queen, who got away with 2 of her 4 hit points left (her heart is half drained).
+    // Now it can hit the rook (the dashed ring)
+    moves: [...["e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "g8f6"], ...["f3g5", "f8c5", "g5f7", "d7d6", "f7d8", "d8e7"]],
+    select: "f7",
+  },
+  {
     file: "chess-960.webp",
     variant: "iceskate-960",
     // A shuffled back rank
@@ -200,6 +211,14 @@ const SHOTS = [
     // The pawn has captured once, so taking the knight could make it a bishop or a knight
     pieces: { b2: "+1 white pawn", c3: "black knight", h1: "white king", e8: "black king" },
     select: "b2",
+    crop: "a3:c1",
+  },
+  {
+    file: "icons/damage.webp",
+    variant: "damage",
+    // The queen has 3 hit points left, so the bishop can damage her but not take her
+    pieces: { a1: "white bishop", c3: "-1 black queen", h2: "white king", e8: "black king" },
+    select: "a1",
     crop: "a3:c1",
   },
   {
