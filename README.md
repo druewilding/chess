@@ -44,7 +44,7 @@ Like regular chess, except a piece that makes a capture becomes guilty, marked w
 
 ### Greedy Chess
 
-Like regular chess, except when a piece captures, it can become the piece it took: a pawn that takes a queen can be a queen straight away. You choose each time, and are only asked when the captured piece is worth at least as much as yours. Kings can capture but always stay kings, and a pawn that captures its way to the last rank promotes as usual. Luna's idea.
+Like regular chess, except when a piece captures, it can become the piece it took: a pawn that takes a queen can be a queen straight away. You choose each time, even when the captured piece is worth less than yours. Kings can capture but always stay kings, and a pawn that captures its way to the last rank promotes as usual. Luna's idea.
 
 ![Greedy Chess](assets/images/greedy-chess.webp)
 

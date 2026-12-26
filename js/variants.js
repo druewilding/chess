@@ -96,9 +96,8 @@ export const VARIANTS = [
     colour: ["#0b7a80", "#4fc7cc"],
     rules: `Like regular chess, except when a piece captures, it can <strong>become the piece it took</strong>. If your
       pawn takes a queen, you can have a queen there straight away! You choose each time: stay as you are, or be greedy.
-      You're only asked when the piece you take is worth at least as much as yours (pawn = 1, knight and bishop = 3,
-      rook = 5, queen = 9). Kings can capture, but they always stay kings, and a pawn that captures its way to the last
-      rank promotes as usual. Watch out: if your new queen gets taken, the piece that took it can become a queen too.`,
+      You can even become something worth less, if you think it'll help. Kings can capture, but they always stay kings,
+      and a pawn that captures its way to the last rank promotes as usual. Watch out: if your new queen gets taken, the piece that took it can become a queen too.`,
     screenshot: "assets/images/greedy-chess.webp",
     icon: "assets/images/icons/greedy.webp",
   },

@@ -629,6 +629,9 @@
               )
                 continue;
 
+              // Greedy Chess: the bot never becomes a piece worth less
+              if (move.greedy && PIECE_VALUES[move.promotion] < PIECE_VALUES[piece.type]) continue;
+
               let score = 0;
 
               // Normal capture (target square occupied by opponent)

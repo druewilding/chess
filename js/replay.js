@@ -7,7 +7,7 @@
 // - variant key: as in js/variants.js, e.g. "guilty" or "risky-960"
 // - back rank: white's back rank for Chess960, e.g. "RKNBBQNR", or "-"
 // - moves: each move's from and to squares, then a promotion (Q, R, B, N, A,
-//   or in Greedy Chess, the piece any piece became) or castling (k or q, for the
+//   or in Greedy Chess, the piece any piece became, which can be a pawn, P) or castling (k or q, for the
 //   king's or queen's side), e.g. "e2e4e7e5e1g1ke7e8Q".
 //   Neither is a file letter, so the moves need nothing between them
 // - ending: how the game ended, if it wasn't a move: "white-resigned",
@@ -29,9 +29,9 @@ export const WATCH_PREFIX = "watch:";
 const FILES = "abcdefgh";
 const RANKS = "87654321"; // rank 0 on the board is the 8th rank
 const PIECE_LETTERS = { king: "K", queen: "Q", rook: "R", bishop: "B", knight: "N" };
-const PROMOTION_LETTERS = { queen: "Q", rook: "R", bishop: "B", knight: "N", amazon: "A" };
+const PROMOTION_LETTERS = { queen: "Q", rook: "R", bishop: "B", knight: "N", amazon: "A", pawn: "P" };
 const CASTLING_LETTERS = { king: "k", queen: "q" };
-const MOVE_PATTERN = /([a-h][1-8])([a-h][1-8])([QRBNAkq]?)/y;
+const MOVE_PATTERN = /([a-h][1-8])([a-h][1-8])([QRBNAPkq]?)/y;
 
 class BrokenLinkError extends Error {
   constructor(detail) {

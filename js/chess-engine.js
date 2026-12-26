@@ -319,7 +319,7 @@ export class ChessEngine {
 
   /**
    * Greedy Chess: after each capture, add the same move with the piece becoming
-   * the type it captures, if that's a different type worth at least as much.
+   * the type it captures, if that's a different type (it can be worth less).
    * Kings stay kings, and a pawn reaching the last rank promotes as usual.
    * What a piece becomes can't expose its own king, so `moves` are already legal.
    */
@@ -328,7 +328,6 @@ export class ChessEngine {
     return moves.flatMap((move) => {
       const target = this.board[move.rank][move.file];
       if (!target || move.promotion || target.type === piece.type) return [move];
-      if (PIECE_VALUES[target.type] < PIECE_VALUES[piece.type]) return [move];
       return [move, { ...move, promotion: target.type, greedy: true }];
     });
   }
@@ -1372,7 +1371,8 @@ export class ChessEngine {
     notation += files[moveData.to.file] + ranks[moveData.to.rank];
 
     if (moveData.promotion) {
-      const symbols = { queen: "Q", rook: "R", bishop: "B", knight: "N", amazon: "A" };
+      // (Greedy Chess: a piece can become a pawn it captures)
+      const symbols = { queen: "Q", rook: "R", bishop: "B", knight: "N", amazon: "A", pawn: "P" };
       notation += "=" + (symbols[moveData.promotion] || "?");
     }
 

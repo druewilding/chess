@@ -49,6 +49,14 @@ describe("Greedy Chess", () => {
         .play("dxe5=R", "Kb8")
         .assertLegalMovesInclude("e5", "e8", "h5", "a5", "e1");
     });
+
+    it("lets a piece become a pawn, which can then promote", () => {
+      position("k......./...p..../......../......../......../......../......../K..R....")
+        .play("Rxd7=P", "Kb7")
+        .assertBoard({ d7: "wp", d1: null })
+        .play("d8=Q")
+        .assertBoard({ d8: "wQ", d7: null });
+    });
   });
 
   describe("when there's a choice", () => {
@@ -62,9 +70,9 @@ describe("Greedy Chess", () => {
       expect(choices(game, "d4", "c6")).toEqual([null, "bishop"]);
     });
 
-    it("isn't offered for a piece worth less", () => {
+    it("is offered for a piece worth less", () => {
       const game = position("k......./......../......../...p..../...Q..../......../......../K.......");
-      expect(choices(game, "d4", "d5")).toEqual([null]);
+      expect(choices(game, "d4", "d5")).toEqual([null, "pawn"]);
     });
 
     it("isn't offered for the same type of piece", () => {
@@ -113,6 +121,14 @@ describe("Greedy Chess", () => {
       game.commitPreview().assertCaptures(captures).assertMaterial(15);
     });
 
+    it("counts a piece becoming one worth less", () => {
+      const game = chess("greedy").play("e4", "d5", "exd5").preview("Qxd5=P");
+      // The new pawn is the one white had taken, coming back
+      const captures = { white: ["queen"], black: ["pawn"] };
+      game.assertPreviewCaptures(captures).assertPreviewMaterial(8);
+      game.commitPreview().assertCaptures(captures).assertMaterial(8);
+    });
+
     it("keeps the captures and the board agreeing through a run of changes", () => {
       const { engine } = chess("greedy").play(
         "e4",
@@ -140,6 +156,19 @@ describe("Greedy Chess", () => {
     engine.resultReason = "resignation";
     const link = encodeReplay(engine, "greedy");
     expect(link).toContain("c3d5Qf6d5");
+    const replayed = new ChessEngine();
+    decodeReplay(replayed, link);
+    expect(replayed.board).toEqual(engine.board);
+  });
+
+  it("writes and shares a piece becoming a pawn", () => {
+    const game = chess("greedy").play("e4", "d5", "exd5", "Qxd5=P").assertLastMoves("Qxd5=P");
+    const { engine } = game;
+    engine.gameOver = true;
+    engine.result = "white";
+    engine.resultReason = "resignation";
+    const link = encodeReplay(engine, "greedy");
+    expect(link).toContain("d8d5P");
     const replayed = new ChessEngine();
     decodeReplay(replayed, link);
     expect(replayed.board).toEqual(engine.board);
