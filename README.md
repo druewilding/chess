@@ -66,6 +66,12 @@ Level-Up Chess and Damage Chess in one. Pieces have hit points (an Amazon has 5)
 
 ![Gladiator Chess](assets/images/gladiator-chess.webp)
 
+### Pawn Storm Chess
+
+Like regular chess, except each side starts with 16 pawns: a second row in front of the usual one. Any pawn can move two squares on its first move, from either row, if there's space. A pawn that steps up from the back row to the front one has had its first move. En passant works from both rows.
+
+![Pawn Storm Chess](assets/images/pawn-storm-chess.webp)
+
 ### Chess960
 
 All variants have a **Chess960** (Fischer Random) mode, where the back rank pieces are shuffled into one of 960 possible starting positions.
@@ -137,6 +143,7 @@ npm run test:watch  # watch mode
 | `tests/levelup.test.js`    | Counting captures, levelling up, promotion, draws, sharing                         |
 | `tests/damage.test.js`     | Hitting and taking, check, pawns on the last rank, castling, draws, sharing        |
 | `tests/gladiator.test.js`  | Damage and levelling up together, healing, check, bishops' draws, sharing          |
+| `tests/pawnstorm.test.js`  | The two rows of pawns, first moves from each, en passant, saving, sharing          |
 | `tests/guilty.test.js`     | Becoming guilty, what a guilty piece can't do, absolving by bishops                |
 | `tests/variants.test.js`   | The variant list, and checks every variant gets (opening, saving, Chess960)        |
 | `tests/past-games.test.js` | Keeping the last 10 games, removing them, describing results                       |
@@ -170,6 +177,7 @@ npx playwright test tests/browser/dark-chess-draw.test.js --headed
 | `tests/browser/level-up.test.js`                | Level-Up Chess: the capture marker on both boards and in previews, and levelling up     |
 | `tests/browser/damage.test.js`                  | Damage Chess: hits and the hit points left, on both boards and in previews              |
 | `tests/browser/gladiator.test.js`               | Gladiator Chess: stars and hearts on both boards, and healing by levelling up           |
+| `tests/browser/pawn-storm.test.js`              | Pawn Storm Chess: both rows of pawns, first moves and en passant, on both boards        |
 | `tests/browser/superchess-captures.test.js`     | Amazon promotions in the capture pens, with previews, through to checkmate              |
 | `tests/browser/share-game.test.js`              | Sharing a finished game, watching it, rules refusing changes, past games                |
 | `tests/browser/replays/2026-04-14-dark.test.js` | Full game replay — capture accounting correct from both perspectives                    |

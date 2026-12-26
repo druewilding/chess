@@ -60,6 +60,7 @@ Credits: `by: "Luna"` for a variant someone made up (Luna invents and plays vari
 
 - The board is `board[rank][file]`, with rank 0 the 8th rank (black's back rank).
 - Pieces are `{ type, color }`, plus variant state such as Guilty Chess's `guilty` and `repenting`. **Never change a piece in place**: copies of the board share piece objects, so put a new object on the square (`{ ...piece, guilty: true }`).
+- Build a starting board with `boardFromBackRank()`, not by hand: Pawn Storm Chess has two rows of pawns.
 - Any piece state that changes what can happen next must be in `getBoardHash()`, or threefold repetition miscounts.
 - Material comes from `engine.materialScores()` and `PIECE_VALUES` (a king counts 12). The capture pens, Risky Chess's scoring and the test harness all use them; don't count material anywhere else.
 - `wouldBeInCheck()` simulates a move. If a variant changes the board after a move (as Guilty Chess's `updateGuilt()` does), run that in the simulation too.

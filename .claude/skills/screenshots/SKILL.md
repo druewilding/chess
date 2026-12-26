@@ -81,7 +81,7 @@ The script starts its own server on port 3848, opens a bot game for each shot, s
    },
    ```
 
-   Icons have no coordinates, so the corner can stand for any 3×3 part of the board: a guilty pawn on b2 reads as one that has captured its way up the board. Keep what's in it believable all the same. In Dark Chess, keep it mostly dark: each of your own pieces lights its square. Put only the pieces the move needs in the corner, and anything that limits the move (a blocking pawn, the kings) just outside it. The real legal moves are drawn, so if extra dots clutter the corner, block those lines from outside it.
+   Icons have no coordinates, so the corner can stand for any 3×3 part of the board: a guilty pawn on b2 reads as one that has captured its way up the board. Keep what's in it believable all the same. In Dark Chess, keep it mostly dark: each of your own pieces lights its square. Put only the pieces the move needs in the corner, and anything that limits the move (a blocking pawn, the kings) just outside it. The real legal moves are drawn, so if extra dots clutter the corner, block those lines from outside it. If the move doesn't fit in the corner, crop another 3×3 part with the same square colours, such as `b4:d2` for Pawn Storm Chess, where the two sides' pawns meet.
 
 3. Run `npm run screenshots -- icons` and look at the icon on the home page, where it's small.
 
@@ -89,7 +89,7 @@ The script starts its own server on port 3848, opens a bot game for each shot, s
 
 `assets/images/og-image.jpg` is the picture a link to the site shows in chats and on social media (the `og:image` in each page's head). It's `scripts/og-image.html` at 1200×630: the Superchess screenshot beside the name and every variant in `VARIANTS` with its icon, on the dark theme. It's JPEG, as not every site shows WebP, at about 100 KB.
 
-It's made from the other images, so `npm run screenshots` takes it last, and `npm run screenshots -- og` takes only it. Retake it when a variant is added (it lists them all), or when the screenshots, icons or design change. Check the text all fits, with the ten variants in two columns (in alphabetical order, down the first and then the second).
+It's made from the other images, so `npm run screenshots` takes it last, and `npm run screenshots -- og` takes only it. Retake it when a variant is added (it lists them all), or when the screenshots, icons or design change. Check the text all fits, with the eleven variants in two columns (in alphabetical order, down the first and then the second).
 
 ## Checking them
 

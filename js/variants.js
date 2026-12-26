@@ -152,6 +152,20 @@ export const VARIANTS = [
     screenshot: "assets/images/gladiator-chess.webp",
     icon: "assets/images/icons/gladiator.webp",
   },
+  {
+    id: "pawnstorm",
+    name: "Pawn Storm Chess",
+    tagline: "Two rows of pawns each, and a bloodbath in between",
+    colour: ["#7d6600", "#e3c63c"],
+    rules: `Like regular chess, except each side starts with <strong>16 pawns</strong>: a second row in front of the
+      usual one. That leaves only two empty rows between the armies, so pawns start taking each other almost at once.
+      Any pawn can move <strong>two squares on its first move</strong>, from either row, if there's space. A pawn that
+      steps up from the back row to the front one has had its first move, so it only goes one square at a time after
+      that. En passant works from both rows, and everything else is as usual, but your other pieces are boxed in until
+      the pawns make some room.`,
+    screenshot: "assets/images/pawn-storm-chess.webp",
+    icon: "assets/images/icons/pawnstorm.webp",
+  },
 ];
 
 export const CHESS960_RULES = `Also known as <strong>Fischer Random Chess</strong>. The back rank pieces are shuffled
