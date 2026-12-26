@@ -14,7 +14,10 @@ import { VARIANTS } from "./variants.js";
 //   capture or give check until a bishop absolves it (landing, doesPieceAttack,
 //   updateGuilt)
 // - greedy: a piece can become the piece it captures (addGreedyMoves). The move
-//   has the new type as its `promotion`, like a pawn's, and `greedy: true`
+//   has the new type as its `promotion`, like a pawn's, and `optional: true`
+// - levelup: a piece that has captured before (`piece.captures`) can move up a
+//   level when it captures (addLevelUpMoves, pieceAfterMove). The moves are like
+//   Greedy Chess's
 const VARIANT_IDS = VARIANTS.map((variant) => variant.id);
 
 const DIAGONALS = [
@@ -31,6 +34,15 @@ const STRAIGHTS = [
 ];
 /** Points per piece: for the material advantage, and Risky Chess's scores (a king is 12). */
 export const PIECE_VALUES = { pawn: 1, knight: 3, bishop: 3, rook: 5, queen: 9, amazon: 13, king: 12 };
+
+/** Level-Up Chess: what each piece can level up to. Kings and Amazons can't. */
+const NEXT_LEVEL = {
+  pawn: ["bishop", "knight"],
+  knight: ["rook"],
+  bishop: ["rook"],
+  rook: ["queen"],
+  queen: ["amazon"],
+};
 
 /** The directions each sliding piece moves in. */
 const DIRECTIONS = { bishop: DIAGONALS, rook: STRAIGHTS, queen: [...DIAGONALS, ...STRAIGHTS] };
@@ -168,6 +180,8 @@ export class ChessEngine {
         if (p) {
           const sym = p.type === "knight" ? "n" : p.type[0];
           hash += p.color === "white" ? sym.toUpperCase() : sym;
+          // Level-Up Chess: how many captures doesn't matter, only that it can level up
+          if (p.captures) hash += "+";
           if (p.guilty) hash += p.repenting ? `~${p.repenting === true ? "" : p.repenting}~` : "!";
         } else {
           hash += "_";
@@ -201,7 +215,7 @@ export class ChessEngine {
       for (let f = 0; f < 8; f++) {
         const p = this.board[r][f];
         if (neverAbsolved && p?.guilty) continue;
-        if (p && p.type !== "king") pieces[p.color].push({ type: p.type, rank: r, file: f });
+        if (p && p.type !== "king") pieces[p.color].push({ ...p, rank: r, file: f });
       }
     }
     const w = pieces.white;
@@ -211,7 +225,9 @@ export class ChessEngine {
     // K+minor vs K (either side)
     if (w.length === 0 && b.length === 1 && (b[0].type === "bishop" || b[0].type === "knight")) return true;
     if (b.length === 0 && w.length === 1 && (w[0].type === "bishop" || w[0].type === "knight")) return true;
-    // K+B vs K+B on same square colour
+    // K+B vs K+B on same square colour. (Level-Up Chess: not if either has captured
+    // before, as it could take the other and become a rook)
+    if (w[0]?.captures || b[0]?.captures) return false;
     if (w.length === 1 && b.length === 1 && w[0].type === "bishop" && b[0].type === "bishop") {
       if ((w[0].rank + w[0].file) % 2 === (b[0].rank + b[0].file) % 2) return true;
     }
@@ -314,7 +330,9 @@ export class ChessEngine {
       legalMoves = legalMoves.filter((m) => endpoints.has(`${m.rank},${m.file}`));
     }
 
-    return this.greedy ? this.addGreedyMoves(piece, legalMoves) : legalMoves;
+    if (this.greedy) return this.addGreedyMoves(piece, legalMoves);
+    if (this.levelup) return this.addLevelUpMoves(piece, legalMoves);
+    return legalMoves;
   }
 
   /**
@@ -328,8 +346,38 @@ export class ChessEngine {
     return moves.flatMap((move) => {
       const target = this.board[move.rank][move.file];
       if (!target || move.promotion || target.type === piece.type) return [move];
-      return [move, { ...move, promotion: target.type, greedy: true }];
+      return [move, { ...move, promotion: target.type, optional: true }];
     });
+  }
+
+  /**
+   * Level-Up Chess: after each capture (en passant too) by a piece that has
+   * captured before, add the same move with it becoming each piece of the next
+   * level. A pawn reaching the last rank promotes as usual. As in Greedy Chess,
+   * `moves` are already legal.
+   */
+  addLevelUpMoves(piece, moves) {
+    const levels = NEXT_LEVEL[piece.type];
+    if (!piece.captures || !levels) return moves;
+    return moves.flatMap((move) => {
+      const captures = move.enPassant || this.board[move.rank][move.file];
+      if (!captures || move.promotion) return [move];
+      return [move, ...levels.map((type) => ({ ...move, promotion: type, optional: true }))];
+    });
+  }
+
+  /**
+   * What a piece is after a move, from what it `captured` (if anything) and its
+   * `promotion` (if any). In Level-Up Chess, `captures` counts the captures it
+   * has made since it became what it is, for pieces that can level up.
+   */
+  pieceAfterMove(piece, captured, promotion) {
+    if (promotion) {
+      const { captures: _captures, ...rest } = piece; // a new piece starts again
+      return { ...rest, type: promotion };
+    }
+    if (this.levelup && captured && NEXT_LEVEL[piece.type]) return { ...piece, captures: (piece.captures ?? 0) + 1 };
+    return piece;
   }
 
   getIceskateEndpointSet(rank, file, color, pieceType) {
@@ -877,7 +925,7 @@ export class ChessEngine {
   }
 
   // Count how many of a player's pieces of a given type have been genuinely
-  // captured by the opponent, or in Greedy Chess, have become another type
+  // captured by the opponent, or in Greedy and Level-Up Chess, have become another type
   // (which puts them in the opponent's capture list too) (as opposed to entries in the capture list that
   // were self-credited from the opponent's own promotions).
   //
@@ -974,9 +1022,9 @@ export class ChessEngine {
     const legalMoves = this.getLegalMoves(fromRank, fromFile);
     const matchingMove = legalMoves.find((m) => {
       if (m.rank !== toRank || m.file !== toFile) return false;
-      // Greedy Chess: only become the captured piece when asked to, and only that piece
-      if (m.greedy) return m.promotion === promotion;
-      if (this.greedy && promotion && !m.promotion) return false;
+      // Greedy and Level-Up Chess: only become another piece when asked to, and only one that's offered
+      if (m.optional) return m.promotion === promotion;
+      if ((this.greedy || this.levelup) && promotion && !m.promotion) return false;
       if (m.promotion && promotion) return m.promotion === promotion;
       if (m.promotion && !promotion) return m.promotion === "queen"; // default
       // Disambiguate castling when caller specifies a preference
@@ -1046,7 +1094,7 @@ export class ChessEngine {
       const promoType = matchingMove.promotion;
 
       // The promoting pawn leaves the board → opponent "gains" a pawn.
-      // (In Greedy Chess it can be any piece, becoming the one it captured.)
+      // (In Greedy and Level-Up Chess it can be any piece, becoming another.)
       this.capturedPieces[opponent].push(piece.type);
 
       // Determine whether the opponent genuinely captured one of the promoter's
@@ -1063,11 +1111,11 @@ export class ChessEngine {
       } else {
         this.capturedPieces[piece.color].push(promoType);
       }
-
-      // Now place the promoted piece on the board.
-      // (The same piece, so it keeps any guilt: Guilty Chess)
-      this.board[toRank][toFile] = { ...piece, type: promoType };
     }
+
+    // Now place the promoted piece on the board, or count the capture (Level-Up Chess).
+    // (A promoted piece is the same piece, so it keeps any guilt: Guilty Chess)
+    this.board[toRank][toFile] = this.pieceAfterMove(piece, moveData.captured, matchingMove.promotion);
 
     // Castling - move the rook
     if (matchingMove.castling) {

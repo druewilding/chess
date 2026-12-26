@@ -45,14 +45,16 @@ const BACK_RANK = ["rook", "knight", "bishop", "queen", "king", "bishop", "knigh
 
 /**
  * A board from a list of pieces: { e4: "white pawn", ... }. Empty squares are left
- * out. "guilty white knight" is a guilty piece, for Guilty Chess.
+ * out. "guilty white knight" is a guilty piece, for Guilty Chess, and "+1 white
+ * knight" one that has captured once, for Level-Up Chess.
  */
 function board(pieces) {
   return Object.entries(pieces).map(([square, piece]) => {
     const words = piece.split(" ");
     const guilty = words[0] === "guilty";
-    const [color, type] = guilty ? words.slice(1) : words;
-    return { square, color, type, guilty };
+    const captures = words[0].startsWith("+") ? Number(words[0]) : 0;
+    const [color, type] = words.slice(-2);
+    return { square, color, type, ...(guilty && { guilty }), ...(captures && { captures }) };
   });
 }
 
@@ -70,7 +72,7 @@ function startingPieces(backRank = BACK_RANK) {
 
 // One entry per image. Each shot either plays `moves` (from–to pairs, white
 // first, ending with white to move, and "=amazon" after a promotion) or sets up `pieces`, then selects `select`.
-// `target` is then clicked too, to open the choice a move there gives (Greedy Chess).
+// `target` is then clicked too, to open the choice a move there gives (Greedy and Level-Up Chess).
 // A shot with `crop` (the top-left and bottom-right squares, e.g. "a3:c1") is an
 // icon: just those squares, without coordinates.
 const SHOTS = [
@@ -130,6 +132,13 @@ const SHOTS = [
     target: "d5",
   },
   {
+    file: "level-up-chess.webp",
+    variant: "levelup",
+    // The queen has captured once (+1), so taking the knight could make her an Amazon
+    moves: ["e2e4", "e7e5", "d2d4", "e5d4", "d1d4", "g8f6"],
+    select: "d4",
+  },
+  {
     file: "chess-960.webp",
     variant: "iceskate-960",
     // A shuffled back rank
@@ -186,6 +195,14 @@ const SHOTS = [
     crop: "a3:c1",
   },
   {
+    file: "icons/levelup.webp",
+    variant: "levelup",
+    // The pawn has captured once, so taking the knight could make it a bishop or a knight
+    pieces: { b2: "+1 white pawn", c3: "black knight", h1: "white king", e8: "black king" },
+    select: "b2",
+    crop: "a3:c1",
+  },
+  {
     file: "icons/superchess.webp",
     variant: "superchess",
     // An Amazon can go anywhere around it
@@ -214,9 +231,7 @@ async function setUpPosition(page, shot) {
       const engine = window.engine;
       if (pieces) {
         const position = Array.from({ length: 8 }, () => Array(8).fill(null));
-        for (const { rank, file, color, type, guilty } of pieces) {
-          position[rank][file] = guilty ? { color, type, guilty } : { color, type };
-        }
+        for (const { rank, file, square: _square, ...piece } of pieces) position[rank][file] = piece;
         engine.reset(position);
       }
       let lastMove = null;

@@ -48,6 +48,12 @@ Like regular chess, except when a piece captures, it can become the piece it too
 
 ![Greedy Chess](assets/images/greedy-chess.webp)
 
+### Level-Up Chess
+
+Like regular chess, except pieces can level up by capturing. A piece's first capture earns it a +1 marker, and when it captures again, it can move up a level: a pawn becomes a bishop or a knight, then a rook, then a queen, and finally an Amazon. You choose each time: without levelling up, the marker goes up to +2 and so on, and the piece can level up on a later capture. A piece that levels up, or a pawn that promotes, starts counting again from nothing. Kings can capture, but never level up. Luna's idea.
+
+![Level-Up Chess](assets/images/level-up-chess.webp)
+
 ### Chess960
 
 All variants have a **Chess960** (Fischer Random) mode, where the back rank pieces are shuffled into one of 960 possible starting positions.
@@ -116,6 +122,7 @@ npm run test:watch  # watch mode
 | `tests/superchess.test.js` | Amazon promotion, amazon movement (queen + knight), checkmate                      |
 | `tests/risky.test.js`      | No check/pin rules, king capture, point scoring, castling through check, notation  |
 | `tests/greedy.test.js`     | Becoming the captured piece, when there's a choice, captures and material, sharing |
+| `tests/levelup.test.js`    | Counting captures, levelling up, promotion, draws, sharing                         |
 | `tests/guilty.test.js`     | Becoming guilty, what a guilty piece can't do, absolving by bishops                |
 | `tests/variants.test.js`   | The variant list, and checks every variant gets (opening, saving, Chess960)        |
 | `tests/past-games.test.js` | Keeping the last 10 games, removing them, describing results                       |
@@ -146,6 +153,7 @@ npx playwright test tests/browser/dark-chess-draw.test.js --headed
 | `tests/browser/dark-chess-stalemate.test.js`    | Board and notation fully revealed after stalemate (Dark Chess)                          |
 | `tests/browser/risky-chess-game-over.test.js`   | Game-over text from both perspectives, capturer loses on points, draw on equal material |
 | `tests/browser/risky-chess-repetition.test.js`  | Threefold repetition decided by board material, or a draw when it's equal               |
+| `tests/browser/level-up.test.js`                | Level-Up Chess: the capture marker on both boards and in previews, and levelling up     |
 | `tests/browser/superchess-captures.test.js`     | Amazon promotions in the capture pens, with previews, through to checkmate              |
 | `tests/browser/share-game.test.js`              | Sharing a finished game, watching it, rules refusing changes, past games                |
 | `tests/browser/replays/2026-04-14-dark.test.js` | Full game replay — capture accounting correct from both perspectives                    |

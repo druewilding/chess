@@ -344,9 +344,9 @@ export class TwoPlayerGame {
     );
   }
 
-  /** Greedy Chess: a capture written without "=Q" keeps the piece as it is, the first choice. */
+  /** Greedy and Level-Up Chess: a capture written without "=Q" keeps the piece as it is, the first choice. */
   async _stayAsItIs(page) {
-    const stay = page.locator(".greedy-dialog .promotion-choice").first();
+    const stay = page.locator(".become-dialog .promotion-choice").first();
     if (await stay.count()) await stay.click();
   }
 

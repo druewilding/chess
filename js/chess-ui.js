@@ -13,7 +13,7 @@ export class ChessUI {
     this.legalMoves = [];
     this.lastMove = null;
     this.pendingPromotion = null;
-    this.choiceDialog = null; // the open promotion, greedy or castling dialog
+    this.choiceDialog = null; // the open promotion, greedy, level-up or castling dialog
     this.confirmMove = options.confirmMove !== undefined ? options.confirmMove : true;
     this.pendingMoveConfirm = null;
     this.onPendingMoveChange = options.onPendingMoveChange || null;
@@ -128,8 +128,9 @@ export class ChessUI {
       if (enPassant && rank === fromRank && file === toFile) return null;
       if (rank === toRank && file === toFile) {
         const piece = this.engine.getPiece(fromRank, fromFile);
-        if (promotion && piece) return { ...piece, type: promotion };
-        return piece;
+        return (
+          piece && this.engine.pieceAfterMove(piece, this.engine.pieceCapturedBy(this.pendingMoveConfirm), promotion)
+        );
       }
     }
     return this.engine.getPiece(rank, file);
@@ -431,9 +432,8 @@ export class ChessUI {
         const square = this.squares[displayRank][displayFile];
         const piece = this.getVisualPiece(rank, file);
 
-        // Remove old piece
-        const oldPiece = square.querySelector(".piece");
-        if (oldPiece) oldPiece.remove();
+        // Remove old piece, and its marker
+        for (const el of square.querySelectorAll(".piece, .level-marker")) el.remove();
 
         // Remove state classes
         square.classList.remove(
@@ -468,6 +468,14 @@ export class ChessUI {
           pieceEl.alt = `${piece.color} ${piece.type}`;
           pieceEl.draggable = false;
           square.appendChild(pieceEl);
+
+          // Level-Up Chess: its captures so far, so its next one can level it up
+          if (piece.captures) {
+            const marker = document.createElement("span");
+            marker.className = "level-marker";
+            marker.textContent = `+${piece.captures}`;
+            square.appendChild(marker);
+          }
         }
 
         // Dark Chess: apply darkness / illumination classes
@@ -586,7 +594,7 @@ export class ChessUI {
       const isLegalTarget = this.legalMoves.some((m) => m.rank === rank && m.file === file);
 
       if (isLegalTarget) {
-        // Check if this is a promotion move, or could be a greedy one (Greedy Chess)
+        // Check if this is a promotion move, or the piece could become another (Greedy and Level-Up Chess)
         const promotionMove = this.legalMoves.find((m) => m.rank === rank && m.file === file && m.promotion);
         if (promotionMove) {
           this.showPromotionDialog(rank, file);
@@ -666,11 +674,9 @@ export class ChessUI {
     const toRect = toEl.getBoundingClientRect();
 
     // Hide the real piece at source (and destination, for remote moves where
-    // the piece is already rendered at the target)
-    const srcPiece = fromEl.querySelector(".piece");
-    const dstPiece = toEl.querySelector(".piece");
-    if (srcPiece) srcPiece.style.visibility = "hidden";
-    if (dstPiece) dstPiece.style.visibility = "hidden";
+    // the piece is already rendered at the target), with any marker (Level-Up Chess)
+    const hidden = [fromEl, toEl].flatMap((el) => [...el.querySelectorAll(".piece, .level-marker")]);
+    for (const el of hidden) el.style.visibility = "hidden";
 
     // Create a flying piece fixed-positioned over the source square
 
@@ -704,8 +710,7 @@ export class ChessUI {
       if (finished) return;
       finished = true;
       flyer.remove();
-      if (srcPiece) srcPiece.style.visibility = "";
-      if (dstPiece) dstPiece.style.visibility = "";
+      for (const el of hidden) el.style.visibility = "";
       onComplete();
     };
 
@@ -764,7 +769,7 @@ export class ChessUI {
     if (this.onPendingMoveChange) this.onPendingMoveChange(null);
   }
 
-  // Show a dialog asking what a move should be: a promotion, a greedy capture, or castling
+  // Show a dialog asking what a move should be: a promotion, a greedy capture, levelling up, or castling
   openChoiceDialog(overlay) {
     this.choiceDialog = overlay;
     this.boardEl.parentElement.appendChild(overlay);
@@ -846,16 +851,19 @@ export class ChessUI {
     dialog.className = `promotion-dialog${color === "black" ? " promotion-dialog--black" : ""}`;
 
     // What the piece can be after the move: the promotions, or in Greedy Chess,
-    // what it is now (no promotion) or the piece it's capturing
+    // what it is now (no promotion) or the piece it's capturing, and in Level-Up
+    // Chess, what it is now or a piece of the next level
     const mover = this.engine.getPiece(fromRank, fromFile);
-    const promotions = this.legalMoves
-      .filter((m) => m.rank === toRank && m.file === toFile)
-      .map((m) => m.promotion || null);
+    const moves = this.legalMoves.filter((m) => m.rank === toRank && m.file === toFile);
+    const enPassant = moves.some((m) => m.enPassant); // (a pawn can level up with it)
+    const promotions = moves.map((m) => m.promotion || null);
     if (promotions.includes(null)) {
-      dialog.classList.add("greedy-dialog");
+      dialog.classList.add("become-dialog");
       const label = document.createElement("div");
       label.className = "castling-disambiguation-label";
-      label.textContent = `Stay a ${mover.type} or become a ${promotions.find(Boolean)}?`;
+      label.textContent = this.engine.levelup
+        ? `Stay a ${mover.type} or level up?`
+        : `Stay a ${mover.type} or become a ${promotions.find(Boolean)}?`;
       dialog.appendChild(label);
     }
     for (const promotion of promotions) {
@@ -872,7 +880,7 @@ export class ChessUI {
       btn.addEventListener("click", () => {
         this.closeChoiceDialog();
         if (this.confirmMove) {
-          this.pendingMoveConfirm = { fromRank, fromFile, toRank, toFile, promotion };
+          this.pendingMoveConfirm = { fromRank, fromFile, toRank, toFile, promotion, enPassant };
           if (this.onPendingMoveChange) this.onPendingMoveChange(this.pendingMoveConfirm);
           this.render();
         } else {
@@ -984,7 +992,7 @@ export class ChessUI {
         blackCaptures = [...this.engine.capturedPieces.black];
         const opponentCaptures = opponentColor === "white" ? whiteCaptures : blackCaptures;
         const promoterCaptures = promoterColor === "white" ? whiteCaptures : blackCaptures;
-        // Opponent gains the promoting pawn (or in Greedy Chess, the piece that's changing)
+        // Opponent gains the promoting pawn (or in Greedy and Level-Up Chess, the piece that's changing)
         opponentCaptures.push(movingPiece.type);
         // Determine whether the opponent genuinely captured one of the promoter's
         // pieces of this type (uses the shared engine helper so engine and UI
