@@ -247,6 +247,8 @@ export class TwoPlayerGame {
       if (parsed.promotion) {
         const promoType = parsed.promotion;
         await page.click(`.promotion-overlay .promotion-choice:has(img[alt$="${promoType}"])`);
+      } else {
+        await this._stayAsItIs(page);
       }
     }
 
@@ -312,6 +314,8 @@ export class TwoPlayerGame {
         const promoType = parsed.promotion;
         // The promotion dialog shows buttons with img alt="<color> <type>"
         await page.click(`.promotion-overlay .promotion-choice:has(img[alt$="${promoType}"])`);
+      } else {
+        await this._stayAsItIs(page);
       }
     }
 
@@ -338,6 +342,12 @@ export class TwoPlayerGame {
       },
       { timeout: 10_000 }
     );
+  }
+
+  /** Greedy Chess: a capture written without "=Q" keeps the piece as it is, the first choice. */
+  async _stayAsItIs(page) {
+    const stay = page.locator(".greedy-dialog .promotion-choice").first();
+    if (await stay.count()) await stay.click();
   }
 
   async _playCastling(page, side) {

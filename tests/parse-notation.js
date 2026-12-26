@@ -21,11 +21,11 @@ export function parseSan(notation) {
 
   // --- Promotion ---
   let promotion = null;
-  const promoMatch = san.match(/=([QRBNKA])$/i);
+  const promoMatch = san.match(/=([QRBNKAP])$/i);
   if (promoMatch) {
-    const promoMap = { K: "knight", Q: "queen", R: "rook", B: "bishop", N: "knight", A: "amazon" };
+    const promoMap = { K: "knight", Q: "queen", R: "rook", B: "bishop", N: "knight", A: "amazon", P: "pawn" };
     promotion = promoMap[promoMatch[1].toUpperCase()];
-    san = san.replace(/=[QRBNKA]$/i, "");
+    san = san.replace(/=[QRBNKAP]$/i, "");
   }
 
   // --- Piece type ---
