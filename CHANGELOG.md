@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.8.0](https://github.com/druewilding/chess/compare/v1.7.0...v1.8.0) (2026-12-26)
+
+
+### Features
+
+* Add Damage Chess, where stronger pieces take more than one hit ([#80](https://github.com/druewilding/chess/issues/80)) ([d4a4716](https://github.com/druewilding/chess/commit/d4a4716795e39b098199e64e1eba0db04309d095))
+* Add Gladiator Chess, where pieces take damage and heal by leveling up ([#81](https://github.com/druewilding/chess/issues/81)) ([d47c80d](https://github.com/druewilding/chess/commit/d47c80d059572a59c8b5eb6182cb3c9a79986357))
+* Add Level-Up Chess, where a piece that captures twice can upgrade ([#79](https://github.com/druewilding/chess/issues/79)) ([caeda22](https://github.com/druewilding/chess/commit/caeda2256a1142bb7c2ad99781fdbd79be0681a0))
+* Cancel a move choice or close the game over box with × or Esc ([#82](https://github.com/druewilding/chess/issues/82)) ([d07d183](https://github.com/druewilding/chess/commit/d07d183e15a90d7cfb747dbe8f0d2e67f35a9bb9))
+
 ## [1.7.0](https://github.com/druewilding/chess/compare/v1.6.0...v1.7.0) (2026-12-26)
 
 
