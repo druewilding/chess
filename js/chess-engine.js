@@ -21,8 +21,8 @@ import { VARIANTS } from "./variants.js";
 // - damage: a piece hitting one with more hit points left than it has damages it
 //   (`piece.damage`) instead of taking it, and stays where it is (landing,
 //   damageDone, makeMove). The move has the damage as its `hit`
-// - gladiator: Level-Up and Damage Chess in one (levelsUp, dealsDamage), and
-//   levelling up heals a piece (pieceAfterMove)
+// - gladiator: Level-Up and Damage Chess in one (levelsUp, dealsDamage). A piece
+//   keeps its damage when it levels up (pieceAfterMove)
 // - pawnstorm: a second row of pawns in front of the usual one (boardFromBackRank),
 //   which can move two squares too (getPawnMoves). A pawn that steps up to where
 //   they start has had its first move (`piece.moved`, set in makeMove)
@@ -431,11 +431,11 @@ export class ChessEngine {
    * What a piece is after a move, from what it `captured` (if anything) and its
    * `promotion` (if any). In Level-Up Chess, `captures` counts the captures it
    * has made since it became what it is, for pieces that can level up. In
-   * Gladiator Chess, a piece that levels up is back to full health.
+   * Gladiator Chess, a piece that levels up keeps the damage it has taken.
    */
   pieceAfterMove(piece, captured, promotion) {
     if (promotion) {
-      const { captures: _captures, damage: _damage, ...rest } = piece; // a new piece starts again
+      const { captures: _captures, ...rest } = piece; // a new piece starts counting again
       return { ...rest, type: promotion };
     }
     if (this.levelsUp && captured && NEXT_LEVEL[piece.type]) return { ...piece, captures: (piece.captures ?? 0) + 1 };

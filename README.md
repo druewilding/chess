@@ -62,7 +62,7 @@ Like regular chess, except stronger pieces can survive an attack. The red heart 
 
 ### Gladiator Chess
 
-Level-Up Chess and Damage Chess in one. Pieces have hit points (an Amazon has 5) and damage each other as in Damage Chess, and earn a ★ for each piece they take, as in Level-Up Chess. Damaging a piece doesn't earn one. A piece that already has a ★ can level up when it takes another, which uses up its ★s and brings it back to full health: a knight with 1 hit point left becomes a rook with 3. So it can be worth saving them until a piece is hurt. Luna's idea.
+Level-Up Chess and Damage Chess in one. Pieces have hit points (an Amazon has 5) and damage each other as in Damage Chess, and earn a ★ for each piece they take, as in Level-Up Chess. Damaging a piece doesn't earn one. A piece that already has a ★ can level up when it takes another, which uses up its ★s. It keeps any damage it has taken: a queen with 1 hit point left becomes an Amazon with 2, not 5. Luna's idea.
 
 ![Gladiator Chess](assets/images/gladiator-chess.webp)
 
@@ -142,7 +142,7 @@ npm run test:watch  # watch mode
 | `tests/greedy.test.js`     | Becoming the captured piece, when there's a choice, captures and material, sharing |
 | `tests/levelup.test.js`    | Counting captures, levelling up, promotion, draws, sharing                         |
 | `tests/damage.test.js`     | Hitting and taking, check, pawns on the last rank, castling, draws, sharing        |
-| `tests/gladiator.test.js`  | Damage and levelling up together, healing, check, bishops' draws, sharing          |
+| `tests/gladiator.test.js`  | Damage and levelling up together, keeping damage, check, bishops' draws, sharing   |
 | `tests/pawnstorm.test.js`  | The two rows of pawns, first moves from each, en passant, saving, sharing          |
 | `tests/guilty.test.js`     | Becoming guilty, what a guilty piece can't do, absolving by bishops                |
 | `tests/variants.test.js`   | The variant list, and checks every variant gets (opening, saving, Chess960)        |
@@ -176,7 +176,7 @@ npx playwright test tests/browser/dark-chess-draw.test.js --headed
 | `tests/browser/risky-chess-repetition.test.js`  | Threefold repetition decided by board material, or a draw when it's equal               |
 | `tests/browser/level-up.test.js`                | Level-Up Chess: the capture marker on both boards and in previews, and levelling up     |
 | `tests/browser/damage.test.js`                  | Damage Chess: hits and the hit points left, on both boards and in previews              |
-| `tests/browser/gladiator.test.js`               | Gladiator Chess: stars and hearts on both boards, and healing by levelling up           |
+| `tests/browser/gladiator.test.js`               | Gladiator Chess: stars and hearts on both boards, and levelling up with damage          |
 | `tests/browser/pawn-storm.test.js`              | Pawn Storm Chess: both rows of pawns, first moves and en passant, on both boards        |
 | `tests/browser/superchess-captures.test.js`     | Amazon promotions in the capture pens, with previews, through to checkmate              |
 | `tests/browser/share-game.test.js`              | Sharing a finished game, watching it, rules refusing changes, past games                |

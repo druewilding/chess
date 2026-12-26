@@ -1,5 +1,5 @@
 // Gladiator Chess in the browser: a piece with both its markers, the ★ for its
-// captures and the heart with its hit points, then levelling up to full health.
+// captures and the heart with its hit points, then levelling up with its damage.
 
 import { expect, test } from "@playwright/test";
 
@@ -23,7 +23,7 @@ test.describe("Gladiator Chess", () => {
     await game?.close();
   });
 
-  test("a wounded knight with a ★ becomes a rook at full health", async () => {
+  test("a wounded knight with a ★ becomes a rook that keeps its damage", async () => {
     const { white, black } = game.pages;
     await game.play("e4", "e5", "Nf3", "d6", "Nxe5", "dxe5-1");
     for (const page of [white, black]) {
@@ -33,14 +33,14 @@ test.describe("Gladiator Chess", () => {
 
     await game.preview("Nxf7=R");
     await expect(on(white, F7, ".piece")).toHaveAttribute("alt", "white rook");
-    await expect(on(white, F7, ".damage-marker")).toHaveText("3");
+    await expect(on(white, F7, ".damage-marker")).toHaveText("2");
     await game.cancelPreview();
     await expect(on(white, E5, ".damage-marker")).toHaveText("1");
 
     await game.play("Nxf7=R");
     for (const page of [white, black]) {
       await expect(on(page, F7, ".piece")).toHaveAttribute("alt", "white rook");
-      await expect(on(page, F7, ".damage-marker")).toHaveText("3");
+      await expect(on(page, F7, ".damage-marker")).toHaveText("2");
       await expect(page.locator(".level-marker")).toHaveCount(0);
     }
   });

@@ -145,8 +145,8 @@ export const VARIANTS = [
       more hit points than it has, it <strong>stays where it is</strong> and damages it. Otherwise, it takes it and
       earns a <strong>★</strong>. A piece that already has a ★ can <strong>level up</strong> when it takes another: a
       pawn becomes a bishop or a knight, then a rook, then a queen, and finally an Amazon, a queen and a knight in one.
-      Levelling up uses up its ★s and brings it back to <strong>full health</strong>, so you might save them until it's
-      hurt. Only taking a piece earns a ★, not damaging one. Kings take anything in one go, but never level up. You
+      Levelling up uses up its ★s, and it <strong>keeps any damage</strong> it has taken: a queen with 1 hit point left
+      becomes an Amazon with 2. Only taking a piece earns a ★, not damaging one. Kings take anything in one go, but never level up. You
       can't get out of check by only damaging the piece that's giving it, and pawns promote as usual if they get to the
       last rank.`,
     screenshot: "assets/images/gladiator-chess.webp",
