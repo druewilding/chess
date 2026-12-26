@@ -102,6 +102,13 @@ export class ChessUI {
     if (this.pendingMoveConfirm) {
       const { fromRank, fromFile, toRank, toFile, promotion, castling, enPassant } = this.pendingMoveConfirm;
 
+      // Damage Chess: a hit moves nothing, but damages the piece it hits
+      const hit = this.engine.hitBy(this.pendingMoveConfirm);
+      if (hit) {
+        const piece = this.engine.getPiece(rank, file);
+        return rank === toRank && file === toFile ? this.engine.pieceAfterHit(piece, hit) : piece;
+      }
+
       if (castling) {
         // Castling is always on the back rank (fromRank === toRank)
         const rookFromFile = this.engine.initialRookFiles
@@ -432,14 +439,15 @@ export class ChessUI {
         const square = this.squares[displayRank][displayFile];
         const piece = this.getVisualPiece(rank, file);
 
-        // Remove old piece, and its marker
-        for (const el of square.querySelectorAll(".piece, .level-marker")) el.remove();
+        // Remove old piece, and its markers
+        for (const el of square.querySelectorAll(".piece, .level-marker, .damage-marker")) el.remove();
 
         // Remove state classes
         square.classList.remove(
           "selected",
           "legal-move",
           "legal-capture",
+          "legal-hit",
           "legal-friendly",
           "last-move",
           "in-check",
@@ -474,6 +482,17 @@ export class ChessUI {
             const marker = document.createElement("span");
             marker.className = "level-marker";
             marker.textContent = `+${piece.captures}`;
+            square.appendChild(marker);
+          }
+
+          // Damage Chess: the hit points it has left (kings have none), in a heart
+          // that drains as it's damaged
+          const hitPoints = this.engine.damage ? this.engine.hitPoints(piece) : null;
+          if (hitPoints) {
+            const marker = document.createElement("span");
+            marker.className = "damage-marker";
+            marker.textContent = hitPoints;
+            marker.style.setProperty("--left", hitPoints / this.engine.hitPoints({ type: piece.type }));
             square.appendChild(marker);
           }
         }
@@ -522,6 +541,8 @@ export class ChessUI {
             const isCastlingTarget = this.legalMoves.some((m) => m.rank === rank && m.file === file && m.castling);
             if (isCastlingTarget) {
               square.classList.add("legal-friendly");
+            } else if (this.legalMoves.some((m) => m.rank === rank && m.file === file && m.hit)) {
+              square.classList.add("legal-hit");
             } else if (targetPiece || isEnPassant) {
               square.classList.add("legal-capture");
             } else {
@@ -666,7 +687,8 @@ export class ChessUI {
   }
 
   // Animate a piece sliding from one square to another, then call onComplete.
-  animateMove(fromRank, fromFile, toRank, toFile, pieceType, pieceColor, onComplete) {
+  // With `hit` (Damage Chess), it bumps into the piece there and goes back.
+  animateMove(fromRank, fromFile, toRank, toFile, pieceType, pieceColor, onComplete, hit = 0) {
     const fromEl = this.getSquareEl(fromRank, fromFile);
     const toEl = this.getSquareEl(toRank, toFile);
 
@@ -674,8 +696,10 @@ export class ChessUI {
     const toRect = toEl.getBoundingClientRect();
 
     // Hide the real piece at source (and destination, for remote moves where
-    // the piece is already rendered at the target), with any marker (Level-Up Chess)
-    const hidden = [fromEl, toEl].flatMap((el) => [...el.querySelectorAll(".piece, .level-marker")]);
+    // the piece is already rendered at the target), with any markers. A piece that's hit stays in view
+    const hidden = (hit ? [fromEl] : [fromEl, toEl]).flatMap((el) => [
+      ...el.querySelectorAll(".piece, .level-marker, .damage-marker"),
+    ]);
     for (const el of hidden) el.style.visibility = "hidden";
 
     // Create a flying piece fixed-positioned over the source square
@@ -694,17 +718,29 @@ export class ChessUI {
       zIndex: "1000",
       margin: "0",
       padding: "0",
-      transition: "left 160ms ease, top 160ms ease",
+      transition: hit ? "none" : "left 160ms ease, top 160ms ease",
     });
     document.body.appendChild(flyer);
 
     // Force reflow so the starting position is painted before we transition
     flyer.getBoundingClientRect();
 
-    flyer.style.left = toRect.left + "px";
-    flyer.style.top = toRect.top + "px";
+    const DURATION = hit ? 280 : 160; // ms
+    if (hit) {
+      // Stop half a square short of the piece it hits, then go back
+      const dx = toRect.left - fromRect.left;
+      const dy = toRect.top - fromRect.top;
+      const reach = 1 - (0.5 * fromRect.width) / Math.hypot(dx, dy);
+      const bump = `translate(${dx * reach}px, ${dy * reach}px)`;
+      flyer.animate([{ transform: "none" }, { transform: bump }, { transform: "none" }], {
+        duration: DURATION,
+        easing: "ease-in-out",
+      });
+    } else {
+      flyer.style.left = toRect.left + "px";
+      flyer.style.top = toRect.top + "px";
+    }
 
-    const DURATION = 160; // ms
     let finished = false;
     const finish = () => {
       if (finished) return;
@@ -728,7 +764,8 @@ export class ChessUI {
     this.moveInFlight = true; // (Guilty Chess: a previewed move's chips stay as they were previewed)
     this.render(); // board shows piece at source, no highlights
 
-    this.animateMove(fromRank, fromFile, toRank, toFile, piece.type, piece.color, () => {
+    const hit = this.engine.hitBy({ fromRank, fromFile, toRank, toFile, castling });
+    const finishMove = () => {
       const moveData = this.engine.makeMove(fromRank, fromFile, toRank, toFile, promotion, castling);
       this.moveInFlight = false;
       if (!moveData) {
@@ -742,7 +779,8 @@ export class ChessUI {
       if (this.onMove) {
         this.onMove(moveData); // game.html sets ui.interactive based on whose turn it is
       }
-    });
+    };
+    this.animateMove(fromRank, fromFile, toRank, toFile, piece.type, piece.color, finishMove, hit);
   }
 
   confirmPendingMove() {

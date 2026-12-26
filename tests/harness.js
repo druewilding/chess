@@ -41,7 +41,8 @@ function sq(name) {
 /**
  * Compact piece description: "wp" = white pawn, "bQ" = black queen, etc. A guilty
  * piece (Guilty Chess) ends in "!", or "~" while a bishop is absolving it: "wN!".
- * In Level-Up Chess, a piece's captures come last: "wN+1".
+ * In Level-Up Chess, a piece's captures come last: "wN+1", and in Damage Chess, the
+ * damage it has taken: "bQ-3".
  */
 function describePiece(piece) {
   if (!piece) return null;
@@ -51,7 +52,8 @@ function describePiece(piece) {
     (piece.color === "white" ? "w" : "b") +
     (symbols[piece.type] || "?") +
     guilt +
-    (piece.captures ? `+${piece.captures}` : "")
+    (piece.captures ? `+${piece.captures}` : "") +
+    (piece.damage ? `-${piece.damage}` : "")
   );
 }
 
@@ -591,7 +593,8 @@ export function chess(variant = "standard", options = {}) {
  *
  * @param {string} fen  - FEN-like board: 'rnbqkbnr/pppppppp/.../RNBQKBNR'. In Guilty Chess, '!' after a
  *                       piece makes it guilty, and '~' guilty with a bishop absolving it: 'N!'. In
- *                       Level-Up Chess, each '+' after a piece is a capture it has made: 'N++'
+ *                       Level-Up Chess, each '+' after a piece is a capture it has made: 'N++'. In
+ *                       Damage Chess, each '-' after a piece is a point of damage it has taken: 'q---'
  * @param {object} opts - { turn, variant, castling, enPassant }
  * @returns {ChessTestGame}
  */
@@ -644,6 +647,13 @@ export function chessFromPosition(fen, opts = {}) {
         const piece = board[r][f - 1];
         if (!piece) throw new Error("'+' must follow a piece");
         piece.captures = (piece.captures ?? 0) + 1;
+        continue;
+      }
+      // Damage Chess: each "-" after a piece is a point of damage it has taken
+      if (ch === "-") {
+        const piece = board[r][f - 1];
+        if (!piece) throw new Error("'-' must follow a piece");
+        piece.damage = (piece.damage ?? 0) + 1;
         continue;
       }
       const piece = fenSymbols[ch];

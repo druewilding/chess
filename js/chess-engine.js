@@ -18,6 +18,9 @@ import { VARIANTS } from "./variants.js";
 // - levelup: a piece that has captured before (`piece.captures`) can move up a
 //   level when it captures (addLevelUpMoves, pieceAfterMove). The moves are like
 //   Greedy Chess's
+// - damage: a piece hitting one with more hit points left than it has damages it
+//   (`piece.damage`) instead of taking it, and stays where it is (landing,
+//   damageDone, makeMove). The move has the damage as its `hit`
 const VARIANT_IDS = VARIANTS.map((variant) => variant.id);
 
 const DIAGONALS = [
@@ -43,6 +46,12 @@ const NEXT_LEVEL = {
   rook: ["queen"],
   queen: ["amazon"],
 };
+
+/**
+ * Damage Chess: the hit points each piece starts with. The ones it has left are
+ * also the damage it does. A king has none: it takes anything in one go.
+ */
+const HIT_POINTS = { pawn: 1, knight: 2, bishop: 2, rook: 3, queen: 4, amazon: 5 };
 
 /** The directions each sliding piece moves in. */
 const DIRECTIONS = { bishop: DIAGONALS, rook: STRAIGHTS, queen: [...DIAGONALS, ...STRAIGHTS] };
@@ -182,6 +191,7 @@ export class ChessEngine {
           hash += p.color === "white" ? sym.toUpperCase() : sym;
           // Level-Up Chess: how many captures doesn't matter, only that it can level up
           if (p.captures) hash += "+";
+          if (p.damage) hash += `-${p.damage}`; // Damage Chess
           if (p.guilty) hash += p.repenting ? `~${p.repenting === true ? "" : p.repenting}~` : "!";
         } else {
           hash += "_";
@@ -248,8 +258,8 @@ export class ChessEngine {
   }
 
   /**
-   * The piece a move would capture (en passant included, castling never), or
-   * null. `move` has fromRank, fromFile, toRank, toFile, and optionally
+   * The piece a move would capture (en passant included, castling and Damage
+   * Chess's hits never), or null. `move` has fromRank, fromFile, toRank, toFile, and optionally
    * enPassant and castling, like a pending move in the UI.
    */
   pieceCapturedBy(move) {
@@ -257,7 +267,42 @@ export class ChessEngine {
     const captured = move.enPassant
       ? this.getPiece(move.fromRank, move.toFile)
       : this.getPiece(move.toRank, move.toFile);
-    return captured || null;
+    return this.hitBy(move) ? null : captured || null;
+  }
+
+  /**
+   * Damage Chess: the damage a move would do instead of capturing, or 0 if it
+   * isn't a hit. `move` is as for pieceCapturedBy.
+   */
+  hitBy(move) {
+    if (move.castling || move.enPassant) return 0;
+    return this.damageDone(this.getPiece(move.fromRank, move.fromFile), this.getPiece(move.toRank, move.toFile));
+  }
+
+  /**
+   * Damage Chess: the hit points a piece has left, which are also the damage it does,
+   * or null for a king, which has none. One hit of at least this much takes it.
+   */
+  hitPoints(piece) {
+    if (piece.type === "king") return null;
+    return HIT_POINTS[piece.type] - (piece.damage ?? 0);
+  }
+
+  /**
+   * Damage Chess: the damage `mover` does to `target` without taking it: the hit
+   * points it has left itself, if `target` has more. Otherwise 0: it takes it, as
+   * a king always does.
+   */
+  damageDone(mover, target) {
+    if (!this.damage || !mover || !target || mover.color === target.color) return 0;
+    if (mover.type === "king" || target.type === "king") return 0;
+    const damage = this.hitPoints(mover);
+    return damage < this.hitPoints(target) ? damage : 0;
+  }
+
+  /** Damage Chess: what a piece is after a hit doing `hit` points of damage. */
+  pieceAfterHit(piece, hit) {
+    return { ...piece, damage: (piece.damage ?? 0) + hit };
   }
 
   /**
@@ -409,7 +454,8 @@ export class ChessEngine {
   /**
    * What `mover` (a piece) moving onto a square holding `target` would do there:
    * "move" (it's empty), "capture", "friendly" (a capture of its own side's
-   * piece, in Angry Chess), or null when it can't go there.
+   * piece, in Angry Chess), "hit" (it damages it and stays where it is, in
+   * Damage Chess), or null when it can't go there.
    * Every piece's moves ask this, so a variant's capture rule goes here once.
    */
   landing(mover, target) {
@@ -418,13 +464,15 @@ export class ChessEngine {
     const { color } = mover;
     if (target.color === color) return this.angry && target.type !== "king" ? "friendly" : null;
     if (target.type === "king" && !this.risky) return null; // Only Risky Chess captures kings
-    return "capture";
+    return this.damageDone(mover, target) ? "hit" : "capture";
   }
 
   /** A move onto a square, or null if `landing` doesn't allow it. */
   landingMove(mover, rank, file) {
-    const kind = this.landing(mover, this.board[rank][file]);
+    const target = this.board[rank][file];
+    const kind = this.landing(mover, target);
     if (!kind) return null;
+    if (kind === "hit") return { rank, file, hit: this.damageDone(mover, target) };
     return kind === "friendly" ? { rank, file, friendlyCapture: true } : { rank, file };
   }
 
@@ -500,6 +548,9 @@ export class ChessEngine {
           moves.push({ rank: oneAhead, file: captureFile, friendlyCapture: isFriendlyCapture || undefined });
         }
       }
+
+      // Damage Chess: it stays where it is, so it doesn't promote on the last rank
+      if (kind === "hit") moves.push(this.landingMove(this.board[rank][file], oneAhead, captureFile));
 
       // En passant (not for a guilty pawn in Guilty Chess)
       if (
@@ -839,6 +890,9 @@ export class ChessEngine {
   }
 
   wouldBeInCheck(fromRank, fromFile, toRank, toFile, color, move) {
+    // Damage Chess: a hit moves nothing, so it can't stop a check or walk into one
+    if (move.hit) return this.isInCheck(color);
+
     // Simulate the move and check if own king is in check
     const savedBoard = this.board.map((row) => row.slice());
     const savedEnPassant = this.enPassantTarget;
@@ -1024,7 +1078,7 @@ export class ChessEngine {
       if (m.rank !== toRank || m.file !== toFile) return false;
       // Greedy and Level-Up Chess: only become another piece when asked to, and only one that's offered
       if (m.optional) return m.promotion === promotion;
-      if ((this.greedy || this.levelup) && promotion && !m.promotion) return false;
+      if ((this.greedy || this.levelup || m.hit) && promotion && !m.promotion) return false;
       if (m.promotion && promotion) return m.promotion === promotion;
       if (m.promotion && !promotion) return m.promotion === "queen"; // default
       // Disambiguate castling when caller specifies a preference
@@ -1048,12 +1102,14 @@ export class ChessEngine {
       stalemate: false,
       disambiguation: this.computeDisambiguation(fromRank, fromFile, toRank, toFile, piece),
     };
+    const { hit } = matchingMove; // Damage Chess: nothing moves and nothing's captured
+    if (hit) moveData.hit = hit;
 
     // Capture
     // In Chess 960, castling is encoded as the king moving to the rook's square,
     // so the destination square holds a friendly rook — not a capture.
     const targetPiece = this.board[toRank][toFile];
-    if (targetPiece && !matchingMove.castling) {
+    if (targetPiece && !matchingMove.castling && !hit) {
       moveData.captured = { ...targetPiece };
       // Friendly capture (angry chess): credit the opponent so display is correct
       if (targetPiece.color === piece.color) {
@@ -1083,8 +1139,10 @@ export class ChessEngine {
     }
 
     // Move the piece
-    this.board[toRank][toFile] = piece;
-    this.board[fromRank][fromFile] = null;
+    if (!hit) {
+      this.board[toRank][toFile] = piece;
+      this.board[fromRank][fromFile] = null;
+    }
 
     // Promotion — capture-pen accounting runs BEFORE the board is updated so
     // that genuineCapturedCount() sees the pre-promotion board (consistent with
@@ -1115,7 +1173,9 @@ export class ChessEngine {
 
     // Now place the promoted piece on the board, or count the capture (Level-Up Chess).
     // (A promoted piece is the same piece, so it keeps any guilt: Guilty Chess)
-    this.board[toRank][toFile] = this.pieceAfterMove(piece, moveData.captured, matchingMove.promotion);
+    this.board[toRank][toFile] = hit
+      ? this.pieceAfterHit(targetPiece, hit)
+      : this.pieceAfterMove(piece, moveData.captured, matchingMove.promotion);
 
     // Castling - move the rook
     if (matchingMove.castling) {
@@ -1147,7 +1207,7 @@ export class ChessEngine {
       this.castlingRights[piece.color].king = false;
       this.castlingRights[piece.color].queen = false;
     }
-    if (piece.type === "rook") {
+    if (piece.type === "rook" && !hit) {
       const baseRank = piece.color === "white" ? 7 : 0;
       if (fromRank === baseRank && fromFile === this.getInitialRookFile("queen"))
         this.castlingRights[piece.color].queen = false;
@@ -1164,8 +1224,8 @@ export class ChessEngine {
         this.castlingRights[capturedColor].king = false;
     }
 
-    // Update half-move clock
-    if (piece.type === "pawn" || moveData.captured) {
+    // Update half-move clock (damage can't be undone, so a hit counts like a capture)
+    if (piece.type === "pawn" || moveData.captured || hit) {
       this.halfMoveClock = 0;
     } else {
       this.halfMoveClock++;
@@ -1409,7 +1469,7 @@ export class ChessEngine {
       if (moveData.disambiguation) notation += moveData.disambiguation;
     }
 
-    if (moveData.captured) {
+    if (moveData.captured || moveData.hit) {
       if (moveData.piece.type === "pawn") {
         notation += files[moveData.from.file];
       }
@@ -1424,6 +1484,7 @@ export class ChessEngine {
       notation += "=" + (symbols[moveData.promotion] || "?");
     }
 
+    if (moveData.hit) notation += `-${moveData.hit}`; // Damage Chess: the damage done, "Nxd8-2"
     if (moveData.friendlyCapture) notation += "*";
     if (moveData.kingCaptureLoss) notation += "@";
     else if (moveData.checkmate || (moveData.kingCapture && !moveData.draw)) notation += "#";

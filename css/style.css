@@ -23,6 +23,8 @@
     --guilt-red: #c81e1e;
     --guilt-white: #fff8f0;
     --level-marker: #4d6b0c;
+    --damage: #c81e1e;
+    --damage-drained: #3d1414;
     --board-castle: rgba(30, 144, 255, 0.85);
     --board-last-move: rgba(244, 244, 117, 0.8);
     --board-check: rgba(255, 0, 0, 0.6);
@@ -761,6 +763,65 @@
     font-weight: 800;
     line-height: 1;
     box-shadow: 0 0 0 1.5px #fff;
+    pointer-events: none;
+  }
+
+  /* Damage Chess: a heart with the hit points a piece has left, in the other
+     corner without a coordinate, drained by its damage. The white heart behind is its outline */
+  .damage-marker {
+    --heart: polygon(
+      50% 100%,
+      6% 54%,
+      0 34%,
+      4% 14%,
+      18% 2%,
+      34% 2%,
+      50% 16%,
+      66% 2%,
+      82% 2%,
+      96% 14%,
+      100% 34%,
+      94% 54%
+    );
+
+    position: absolute;
+    bottom: 2%;
+    left: 2%;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 1.9em;
+    height: 1.75em;
+    padding-bottom: 0.2em;
+    color: #fff;
+    font-size: clamp(9px, 2.6vw, 13px);
+    font-weight: 800;
+    line-height: 1;
+    pointer-events: none;
+  }
+
+  .damage-marker::before,
+  .damage-marker::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: #fff;
+    clip-path: var(--heart);
+  }
+
+  .damage-marker::after {
+    inset: 1.5px;
+    background: linear-gradient(to top, var(--damage) calc(var(--left, 1) * 100%), var(--damage-drained) 0);
+  }
+
+  /* Damage Chess: a dashed ring on a piece that would be damaged, not taken */
+  .square.legal-hit::after {
+    content: "";
+    position: absolute;
+    inset: 4%;
+    border: 3px dashed var(--damage);
+    border-radius: 50%;
     pointer-events: none;
   }
 

@@ -54,6 +54,12 @@ Like regular chess, except pieces can level up by capturing. A piece's first cap
 
 ![Level-Up Chess](assets/images/level-up-chess.webp)
 
+### Damage Chess
+
+Like regular chess, except stronger pieces can survive an attack. The red heart on each piece shows its hit points, which are also the damage it does: a pawn has 1, a knight or a bishop 2, a rook 3 and a queen 4. If a piece attacks one with more hit points than it has, it stays where it is and damages it instead of taking it. Otherwise, it takes it as usual. A damaged piece's heart drains, and it hits more weakly too: a queen with 1 hit point left only does 1 damage. Kings take anything in one go. Check and checkmate work as normal, but damaging the piece that's giving check doesn't stop it. A pawn that damages a piece on the last rank stays where it is, so it doesn't promote. Luna's idea.
+
+![Damage Chess](assets/images/damage-chess.webp)
+
 ### Chess960
 
 All variants have a **Chess960** (Fischer Random) mode, where the back rank pieces are shuffled into one of 960 possible starting positions.
@@ -123,6 +129,7 @@ npm run test:watch  # watch mode
 | `tests/risky.test.js`      | No check/pin rules, king capture, point scoring, castling through check, notation  |
 | `tests/greedy.test.js`     | Becoming the captured piece, when there's a choice, captures and material, sharing |
 | `tests/levelup.test.js`    | Counting captures, levelling up, promotion, draws, sharing                         |
+| `tests/damage.test.js`     | Hitting and taking, check, pawns on the last rank, castling, draws, sharing        |
 | `tests/guilty.test.js`     | Becoming guilty, what a guilty piece can't do, absolving by bishops                |
 | `tests/variants.test.js`   | The variant list, and checks every variant gets (opening, saving, Chess960)        |
 | `tests/past-games.test.js` | Keeping the last 10 games, removing them, describing results                       |
@@ -154,6 +161,7 @@ npx playwright test tests/browser/dark-chess-draw.test.js --headed
 | `tests/browser/risky-chess-game-over.test.js`   | Game-over text from both perspectives, capturer loses on points, draw on equal material |
 | `tests/browser/risky-chess-repetition.test.js`  | Threefold repetition decided by board material, or a draw when it's equal               |
 | `tests/browser/level-up.test.js`                | Level-Up Chess: the capture marker on both boards and in previews, and levelling up     |
+| `tests/browser/damage.test.js`                  | Damage Chess: hits and the hit points left, on both boards and in previews              |
 | `tests/browser/superchess-captures.test.js`     | Amazon promotions in the capture pens, with previews, through to checkmate              |
 | `tests/browser/share-game.test.js`              | Sharing a finished game, watching it, rules refusing changes, past games                |
 | `tests/browser/replays/2026-04-14-dark.test.js` | Full game replay — capture accounting correct from both perspectives                    |
