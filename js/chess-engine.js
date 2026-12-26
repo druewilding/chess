@@ -21,6 +21,8 @@ import { VARIANTS } from "./variants.js";
 // - damage: a piece hitting one with more hit points left than it has damages it
 //   (`piece.damage`) instead of taking it, and stays where it is (landing,
 //   damageDone, makeMove). The move has the damage as its `hit`
+// - gladiator: Level-Up and Damage Chess in one (levelsUp, dealsDamage), and
+//   levelling up heals a piece (pieceAfterMove)
 const VARIANT_IDS = VARIANTS.map((variant) => variant.id);
 
 const DIAGONALS = [
@@ -66,6 +68,16 @@ export class ChessEngine {
   /** Set every variant flag from `flags`, leaving out ones that aren't given. */
   setVariantFlags(flags) {
     for (const id of VARIANT_IDS) this[id] = Boolean(flags[id]);
+  }
+
+  /** Whether pieces level up by capturing: Level-Up and Gladiator Chess. */
+  get levelsUp() {
+    return this.levelup || this.gladiator;
+  }
+
+  /** Whether pieces have hit points: Damage and Gladiator Chess. */
+  get dealsDamage() {
+    return this.damage || this.gladiator;
   }
 
   /** The variant flags, e.g. `{ iceskate: false, risky: true, … }`. */
@@ -294,7 +306,7 @@ export class ChessEngine {
    * a king always does.
    */
   damageDone(mover, target) {
-    if (!this.damage || !mover || !target || mover.color === target.color) return 0;
+    if (!this.dealsDamage || !mover || !target || mover.color === target.color) return 0;
     if (mover.type === "king" || target.type === "king") return 0;
     const damage = this.hitPoints(mover);
     return damage < this.hitPoints(target) ? damage : 0;
@@ -376,7 +388,7 @@ export class ChessEngine {
     }
 
     if (this.greedy) return this.addGreedyMoves(piece, legalMoves);
-    if (this.levelup) return this.addLevelUpMoves(piece, legalMoves);
+    if (this.levelsUp) return this.addLevelUpMoves(piece, legalMoves);
     return legalMoves;
   }
 
@@ -399,13 +411,13 @@ export class ChessEngine {
    * Level-Up Chess: after each capture (en passant too) by a piece that has
    * captured before, add the same move with it becoming each piece of the next
    * level. A pawn reaching the last rank promotes as usual. As in Greedy Chess,
-   * `moves` are already legal.
+   * `moves` are already legal. (Gladiator Chess: a hit isn't a capture.)
    */
   addLevelUpMoves(piece, moves) {
     const levels = NEXT_LEVEL[piece.type];
     if (!piece.captures || !levels) return moves;
     return moves.flatMap((move) => {
-      const captures = move.enPassant || this.board[move.rank][move.file];
+      const captures = move.enPassant || (this.board[move.rank][move.file] && !move.hit);
       if (!captures || move.promotion) return [move];
       return [move, ...levels.map((type) => ({ ...move, promotion: type, optional: true }))];
     });
@@ -414,14 +426,15 @@ export class ChessEngine {
   /**
    * What a piece is after a move, from what it `captured` (if anything) and its
    * `promotion` (if any). In Level-Up Chess, `captures` counts the captures it
-   * has made since it became what it is, for pieces that can level up.
+   * has made since it became what it is, for pieces that can level up. In
+   * Gladiator Chess, a piece that levels up is back to full health.
    */
   pieceAfterMove(piece, captured, promotion) {
     if (promotion) {
-      const { captures: _captures, ...rest } = piece; // a new piece starts again
+      const { captures: _captures, damage: _damage, ...rest } = piece; // a new piece starts again
       return { ...rest, type: promotion };
     }
-    if (this.levelup && captured && NEXT_LEVEL[piece.type]) return { ...piece, captures: (piece.captures ?? 0) + 1 };
+    if (this.levelsUp && captured && NEXT_LEVEL[piece.type]) return { ...piece, captures: (piece.captures ?? 0) + 1 };
     return piece;
   }
 
@@ -1078,7 +1091,7 @@ export class ChessEngine {
       if (m.rank !== toRank || m.file !== toFile) return false;
       // Greedy and Level-Up Chess: only become another piece when asked to, and only one that's offered
       if (m.optional) return m.promotion === promotion;
-      if ((this.greedy || this.levelup || m.hit) && promotion && !m.promotion) return false;
+      if ((this.greedy || this.levelsUp || m.hit) && promotion && !m.promotion) return false;
       if (m.promotion && promotion) return m.promotion === promotion;
       if (m.promotion && !promotion) return m.promotion === "queen"; // default
       // Disambiguate castling when caller specifies a preference

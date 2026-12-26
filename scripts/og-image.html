@@ -73,7 +73,8 @@
 
       .variants {
         display: grid;
-        grid-template-columns: repeat(2, auto);
+        grid-template-rows: repeat(5, auto);
+        grid-auto-flow: column;
         justify-content: start;
         gap: 14px 28px;
         margin: 0;
@@ -128,7 +129,8 @@
       import { applyVariantColour, VARIANTS } from "../js/variants.js";
 
       const list = document.getElementById("variants");
-      for (const variant of VARIANTS) {
+      // In alphabetical order, down one column and then the other
+      for (const variant of VARIANTS.toSorted((a, b) => a.name.localeCompare(b.name))) {
         const item = document.createElement("li");
         applyVariantColour(item, variant);
         const icon = document.createElement("img");
