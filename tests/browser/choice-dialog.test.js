@@ -52,6 +52,94 @@ test.describe("Greedy Chess: the choice closes when the game changes behind it",
   });
 });
 
+test.describe("cancelling a choice drops the move", () => {
+  const at = (name) =>
+    `#chess-board .square[data-rank="${8 - Number(name[1])}"][data-file="${"abcdefgh".indexOf(name[0])}"]`;
+
+  // Each starts a bot game, plays some moves (or sets the board up), then clicks from and to
+  const CHOICES = [
+    {
+      name: "greedy capture",
+      variant: "greedy",
+      moves: ["e2e4", "d7d5", "e4d5", "d8d5", "b1c3", "g8f6"],
+      from: "c3",
+      to: "d5",
+    },
+    { name: "level-up", variant: "levelup", moves: ["e2e4", "d7d5", "e4d5", "c7c6"], from: "d5", to: "c6" },
+    {
+      name: "promotion",
+      variant: "guilty",
+      board: { e1: ["king", "white"], h8: ["king", "black"], a7: ["pawn", "white"] },
+      from: "a7",
+      to: "a8",
+    },
+    {
+      name: "Chess960 castling",
+      variant: "guilty",
+      board: { f1: ["king", "white"], h1: ["rook", "white"], a8: ["king", "black"] },
+      castles: true,
+      from: "f1",
+      to: "g1",
+    },
+  ];
+  const WAYS = {
+    "the ×": (page) => page.click(".choice-cancel"),
+    Esc: (page) => page.keyboard.press("Escape"),
+    "a click outside": (page) => page.locator(".promotion-overlay").click({ position: { x: 5, y: 5 } }),
+  };
+
+  for (const { name, variant, moves = [], board, castles, from, to } of CHOICES) {
+    test(name, async ({ page }) => {
+      await page.goto(`${BASE}/game#bot:${variant}:white:cancel`);
+      await expect(page.locator("#game-status")).toHaveText("Your turn");
+      await page.evaluate(
+        ({ moves, board, castles }) => {
+          const { engine, ui } = window;
+          const at = (name) => [8 - Number(name[1]), "abcdefgh".indexOf(name[0])];
+          for (const move of moves) engine.makeMove(...at(move.slice(0, 2)), ...at(move.slice(2)));
+          if (board) {
+            engine.board = engine.board.map((rank) => rank.map(() => null));
+            for (const [square, [type, color]] of Object.entries(board)) {
+              const [rank, file] = at(square);
+              engine.board[rank][file] = { type, color };
+            }
+          }
+          if (castles) {
+            // From f1, g1 is both a step for the king and where castling puts it
+            engine.initialKingFile = 5;
+            engine.initialRookFiles = { queen: 0, king: 7 };
+          }
+          ui.render();
+        },
+        { moves, board, castles }
+      );
+      const before = await page.evaluate(() => JSON.stringify([window.engine.board, window.engine.moveHistory.length]));
+
+      for (const [way, cancel] of Object.entries(WAYS)) {
+        await page.click(at(from));
+        await page.click(at(to));
+        await expect(page.locator(".promotion-overlay"), way).toBeVisible();
+        await cancel(page);
+        await expect(page.locator(".promotion-overlay"), way).toHaveCount(0);
+        expect(await page.evaluate(() => window.ui.selectedSquare), way).toBeNull();
+        await expect(page.locator("#confirm-move-bar")).toBeHidden();
+        expect(
+          await page.evaluate(() => JSON.stringify([window.engine.board, window.engine.moveHistory.length])),
+          way
+        ).toBe(before);
+      }
+
+      // Esc in a dialog on top (resigning) closes only that one
+      await page.click(at(from));
+      await page.click(at(to));
+      await page.click("#btn-resign");
+      await page.keyboard.press("Escape");
+      await expect(page.locator("#confirm-dialog")).toBeHidden();
+      await expect(page.locator(".promotion-overlay")).toBeVisible();
+    });
+  }
+});
+
 test("Greedy Chess: resigning to the bot closes the choice, or drops the move it made", async ({ page }) => {
   for (const chosen of [false, true]) {
     await page.goto(`${BASE}/game#bot:greedy:white:${chosen ? "choiceb" : "choicea"}`);
@@ -75,3 +163,27 @@ test("Greedy Chess: resigning to the bot closes the choice, or drops the move it
     await expect(page.locator("#confirm-move-bar")).toBeHidden();
   }
 });
+
+for (const way of ["×", "Esc"]) {
+  test(`the game over box closes with ${way}`, async ({ page }) => {
+    await page.goto(`${BASE}/game#bot:guilty:white:gameover`);
+    await expect(page.locator("#game-status")).toHaveText("Your turn");
+    await page.click("#btn-resign");
+    await page.click("#confirm-dialog-ok");
+    const box = page.locator("#game-over-overlay");
+    await expect(box).toBeVisible();
+
+    if (way === "×") {
+      await page.click("#btn-close-game-over");
+    } else {
+      // Esc in the share dialog on top closes only that one
+      // (opened directly, as "Share game" saves a replay to the live database)
+      await page.evaluate(() => document.getElementById("share-dialog").showModal());
+      await page.keyboard.press("Escape");
+      await expect(page.locator("#share-dialog")).toBeHidden();
+      await expect(box).toBeVisible();
+      await page.keyboard.press("Escape");
+    }
+    await expect(box).toBeHidden();
+  });
+}

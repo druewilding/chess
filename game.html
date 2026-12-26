@@ -176,6 +176,9 @@
       <!-- Game over overlay -->
       <div id="game-over-overlay" class="game-over-overlay" hidden>
         <div class="game-over-content">
+          <button id="btn-close-game-over" class="dialog-close" type="button" aria-label="Close" title="Close">
+            ✕
+          </button>
           <h2 id="game-over-title">Game Over</h2>
           <p id="game-over-reason"></p>
           <div class="game-over-actions">
@@ -401,6 +404,11 @@
           ui.cancelPendingMove();
           document.getElementById("confirm-move-bar").hidden = true;
         }
+      }
+
+      // Close the box saying who won, leaving the finished game to look through
+      function closeGameOver() {
+        document.getElementById("game-over-overlay").hidden = true;
       }
 
       function goToPosition(index) {
@@ -1605,9 +1613,9 @@
         document.getElementById("draw-offer-banner").hidden = true;
       });
 
-      document.getElementById("btn-review-game").addEventListener("click", () => {
-        document.getElementById("game-over-overlay").hidden = true;
-      });
+      for (const id of ["btn-review-game", "btn-close-game-over"]) {
+        document.getElementById(id).addEventListener("click", closeGameOver);
+      }
 
       document.getElementById("btn-flip").addEventListener("click", () => {
         ui.setFlipped(!ui.flipped);
@@ -1650,9 +1658,21 @@
         exitReview();
       });
 
-      // Keyboard: left/right arrows navigate review; Enter/Escape for move confirm
+      // Keyboard: left/right arrows navigate review; Enter/Escape for move confirm;
+      // Escape to cancel a promotion or other choice, or close the game over box
       document.addEventListener("keydown", (e) => {
         if (!ui) return; // No board (still loading, or a link that didn't work)
+        if (document.querySelector("dialog[open]")) return; // The keys are for that (resigning, sharing)
+        if (e.key === "Escape" && !document.getElementById("game-over-overlay").hidden) {
+          e.preventDefault();
+          closeGameOver();
+          return;
+        }
+        if (e.key === "Escape" && ui.choiceDialog) {
+          e.preventDefault();
+          ui.cancelChoice();
+          return;
+        }
         if (ui && ui.pendingMoveConfirm) {
           if (e.key === "Enter") {
             e.preventDefault();
