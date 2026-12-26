@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.9.0](https://github.com/druewilding/chess/compare/v1.8.0...v1.9.0) (2026-12-26)
+
+
+### Features
+
+* Add Pawn Storm Chess, where each side starts with 16 pawns ([#84](https://github.com/druewilding/chess/issues/84)) ([4f8657d](https://github.com/druewilding/chess/commit/4f8657d580f3f4ed0aa30320163aec9fb9082dcb))
+* Keep damage when a piece levels up in Gladiator Chess ([#85](https://github.com/druewilding/chess/issues/85)) ([e1ccf59](https://github.com/druewilding/chess/commit/e1ccf595274281ae027c0214645a0553598d8c85))
+
 ## [1.8.0](https://github.com/druewilding/chess/compare/v1.7.0...v1.8.0) (2026-12-26)
 
 
