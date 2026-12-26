@@ -154,7 +154,7 @@ const SHOTS = [
     file: "gladiator-chess.webp",
     variant: "gladiator",
     // The knight has taken a pawn (★1), and another has hit it (1 hit point left). If it
-    // takes the pawn on f7, it can become a rook, back at full health
+    // takes the pawn on f7, it can become a rook, with 2 hit points left
     moves: ["e2e4", "e7e5", "g1f3", "d7d6", "f3e5", "d6e5"],
     select: "e5",
   },

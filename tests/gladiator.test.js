@@ -35,11 +35,12 @@ describe("Gladiator Chess", () => {
 
   describe("levelling up", () => {
     it.each([
-      ["N-", "c6", "rook", 3],
-      ["B-", "e5", "rook", 3],
-      ["R--", "d5", "queen", 4],
-      ["Q---", "d5", "amazon", 5],
-    ])("brings %s back to full health", (piece, target, next, hitPoints) => {
+      ["N", "c6", "rook", 0, 3],
+      ["N-", "c6", "rook", 1, 2],
+      ["B-", "e5", "rook", 1, 2],
+      ["R--", "d5", "queen", 2, 2],
+      ["Q---", "d5", "amazon", 3, 2],
+    ])("keeps the damage %s has taken", (piece, target, next, damage, hitPoints) => {
       const row = { c6: 2, d5: 3, e5: 3 }[target];
       const file = "abcdefgh".indexOf(target[0]);
       const rows = [
@@ -57,7 +58,7 @@ describe("Gladiator Chess", () => {
       expect(choices(game, "d4", target)).toEqual([null, next]);
       game.engine.makeMove(4, 3, row, file, next);
       const after = game.engine.getPiece(row, file);
-      expect(after).toEqual({ type: next, color: "white" });
+      expect(after).toEqual({ type: next, color: "white", ...(damage && { damage }) });
       expect(game.engine.hitPoints(after)).toBe(hitPoints);
     });
 
@@ -67,17 +68,21 @@ describe("Gladiator Chess", () => {
         .assertBoard({ c6: "wN+2-1" });
     });
 
-    it("previews the piece at full health", () => {
+    it("previews the piece with its damage", () => {
       const { engine } = position("k......./......../..p...../......../...N+-.../......../......../K.......");
       const knight = engine.getPiece(4, 3);
-      expect(engine.pieceAfterMove(knight, engine.getPiece(2, 2), "rook")).toEqual({ type: "rook", color: "white" });
+      expect(engine.pieceAfterMove(knight, engine.getPiece(2, 2), "rook")).toEqual({
+        type: "rook",
+        color: "white",
+        damage: 1,
+      });
       expect(knight).toMatchObject({ captures: 1, damage: 1 }); // never changed in place
     });
 
-    it("hits as hard as the new piece", () => {
+    it("hits as hard as the new piece with its damage", () => {
       const game = position("k......./..q...../..p...../......../...N+-.../......../......../K.......");
       game.play("Nxc6=R", "Kb7");
-      expect(movesTo(game, "c6", "c7")[0].hit).toBe(3);
+      expect(movesTo(game, "c6", "c7")[0].hit).toBe(2);
     });
   });
 
