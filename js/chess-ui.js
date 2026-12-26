@@ -481,13 +481,13 @@ export class ChessUI {
           if (piece.captures) {
             const marker = document.createElement("span");
             marker.className = "level-marker";
-            marker.textContent = `+${piece.captures}`;
+            marker.textContent = `★${piece.captures}`;
             square.appendChild(marker);
           }
 
           // Damage Chess: the hit points it has left (kings have none), in a heart
           // that drains as it's damaged
-          const hitPoints = this.engine.damage ? this.engine.hitPoints(piece) : null;
+          const hitPoints = this.engine.dealsDamage ? this.engine.hitPoints(piece) : null;
           if (hitPoints) {
             const marker = document.createElement("span");
             marker.className = "damage-marker";
@@ -899,7 +899,7 @@ export class ChessUI {
       dialog.classList.add("become-dialog");
       const label = document.createElement("div");
       label.className = "castling-disambiguation-label";
-      label.textContent = this.engine.levelup
+      label.textContent = this.engine.levelsUp
         ? `Stay a ${mover.type} or level up?`
         : `Stay a ${mover.type} or become a ${promotions.find(Boolean)}?`;
       dialog.appendChild(label);

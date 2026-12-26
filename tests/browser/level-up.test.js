@@ -28,14 +28,14 @@ test.describe("Level-Up Chess", () => {
   test("both players see the marker, and the piece that levels up without one", async () => {
     const { white, black } = game.pages;
     await game.play("e4", "d5", "exd5");
-    for (const page of [white, black]) await expect(marker(page, D5)).toHaveText("+1");
+    for (const page of [white, black]) await expect(marker(page, D5)).toHaveText("★1");
 
     // En passant can level a pawn up too
     await game.play("a6", "a3", "c5");
     await game.preview("dxc6");
-    await expect(marker(white, C6)).toHaveText("+2");
+    await expect(marker(white, C6)).toHaveText("★2");
     await game.cancelPreview();
-    await expect(marker(white, D5)).toHaveText("+1");
+    await expect(marker(white, D5)).toHaveText("★1");
 
     await game.play("dxc6=N");
     for (const page of [white, black]) {

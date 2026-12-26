@@ -48,14 +48,15 @@ const BACK_RANK = ["rook", "knight", "bishop", "queen", "king", "bishop", "knigh
  * A board from a list of pieces: { e4: "white pawn", ... }. Empty squares are left
  * out. "guilty white knight" is a guilty piece, for Guilty Chess, and "+1 white
  * knight" one that has captured once, for Level-Up Chess. "-1 white knight" has
- * taken a point of damage, for Damage Chess.
+ * taken a point of damage, for Damage Chess. "+1 -1 white knight" is both, for
+ * Gladiator Chess.
  */
 function board(pieces) {
   return Object.entries(pieces).map(([square, piece]) => {
     const words = piece.split(" ");
-    const guilty = words[0] === "guilty";
-    const captures = words[0].startsWith("+") ? Number(words[0]) : 0;
-    const damage = words[0].startsWith("-") ? -Number(words[0]) : 0;
+    const guilty = words.includes("guilty");
+    const captures = Number(words.find((word) => word.startsWith("+")) ?? 0);
+    const damage = -Number(words.find((word) => word.startsWith("-")) ?? 0);
     const [color, type] = words.slice(-2);
     return { square, color, type, ...(guilty && { guilty }), ...(captures && { captures }), ...(damage && { damage }) };
   });
@@ -137,7 +138,7 @@ const SHOTS = [
   {
     file: "level-up-chess.webp",
     variant: "levelup",
-    // The queen has captured once (+1), so taking the knight could make her an Amazon
+    // The queen has captured once (★1), so taking the knight could make her an Amazon
     moves: ["e2e4", "e7e5", "d2d4", "e5d4", "d1d4", "g8f6"],
     select: "d4",
   },
@@ -148,6 +149,14 @@ const SHOTS = [
     // Now it can hit the rook (the dashed ring)
     moves: [...["e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "g8f6"], ...["f3g5", "f8c5", "g5f7", "d7d6", "f7d8", "d8e7"]],
     select: "f7",
+  },
+  {
+    file: "gladiator-chess.webp",
+    variant: "gladiator",
+    // The knight has taken a pawn (★1), and another has hit it (1 hit point left). If it
+    // takes the pawn on f7, it can become a rook, back at full health
+    moves: ["e2e4", "e7e5", "g1f3", "d7d6", "f3e5", "d6e5"],
+    select: "e5",
   },
   {
     file: "chess-960.webp",
@@ -218,6 +227,14 @@ const SHOTS = [
     variant: "damage",
     // The queen has 3 hit points left, so the bishop can damage her but not take her
     pieces: { a1: "white bishop", c3: "-1 black queen", h2: "white king", e8: "black king" },
+    select: "a1",
+    crop: "a3:c1",
+  },
+  {
+    file: "icons/gladiator.webp",
+    variant: "gladiator",
+    // The wounded knight can only damage the rook, but it has a ★, so it can level up by taking the pawn
+    pieces: { a1: "+1 -1 white knight", b3: "black rook", c2: "black pawn", h1: "white king", e8: "black king" },
     select: "a1",
     crop: "a3:c1",
   },

@@ -108,9 +108,9 @@ export const VARIANTS = [
     by: "Luna",
     colour: ["#4d6b0c", "#a9cf4a"],
     rules: `Like regular chess, except pieces can <strong>level up</strong> by capturing. A piece's first capture earns it
-      a <strong>+1</strong> marker, and when it captures again, it can move up a level: a pawn becomes a bishop or a
+      a <strong>★1</strong> marker, and when it captures again, it can move up a level: a pawn becomes a bishop or a
       knight, then a rook, then a queen, and finally an <strong>Amazon</strong>, a queen and a knight in one. You choose
-      each time: if you don't level up, the marker goes up to +2 and so on, and you can level up on a later capture. A
+      each time: if you don't level up, the marker goes up to ★2 and so on, and you can level up on a later capture. A
       piece that levels up starts counting again from nothing. Pawns promote as usual on the last rank, and start again
       too. Kings can capture, but never level up.`,
     screenshot: "assets/images/level-up-chess.webp",
@@ -132,6 +132,25 @@ export const VARIANTS = [
       rank, not by damaging a piece there.`,
     screenshot: "assets/images/damage-chess.webp",
     icon: "assets/images/icons/damage.webp",
+  },
+  {
+    id: "gladiator",
+    name: "Gladiator Chess",
+    tagline: "Pieces take damage, and win upgrades by capturing",
+    by: "Luna",
+    colour: ["#7a5230", "#cfa67e"],
+    rules: `Level-Up Chess and Damage Chess in one. The red heart on each piece shows its hit points, which are also the
+      damage it does: a pawn has <strong>1</strong>, a knight or a bishop <strong>2</strong>, a rook
+      <strong>3</strong>, a queen <strong>4</strong> and an Amazon <strong>5</strong>. If your piece attacks one with
+      more hit points than it has, it <strong>stays where it is</strong> and damages it. Otherwise, it takes it and
+      earns a <strong>★</strong>. A piece that already has a ★ can <strong>level up</strong> when it takes another: a
+      pawn becomes a bishop or a knight, then a rook, then a queen, and finally an Amazon, a queen and a knight in one.
+      Levelling up uses up its ★s and brings it back to <strong>full health</strong>, so you might save them until it's
+      hurt. Only taking a piece earns a ★, not damaging one. Kings take anything in one go, but never level up. You
+      can't get out of check by only damaging the piece that's giving it, and pawns promote as usual if they get to the
+      last rank.`,
+    screenshot: "assets/images/gladiator-chess.webp",
+    icon: "assets/images/icons/gladiator.webp",
   },
 ];
 

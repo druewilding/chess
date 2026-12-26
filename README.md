@@ -50,7 +50,7 @@ Like regular chess, except when a piece captures, it can become the piece it too
 
 ### Level-Up Chess
 
-Like regular chess, except pieces can level up by capturing. A piece's first capture earns it a +1 marker, and when it captures again, it can move up a level: a pawn becomes a bishop or a knight, then a rook, then a queen, and finally an Amazon. You choose each time: without levelling up, the marker goes up to +2 and so on, and the piece can level up on a later capture. A piece that levels up, or a pawn that promotes, starts counting again from nothing. Kings can capture, but never level up. Luna's idea.
+Like regular chess, except pieces can level up by capturing. A piece's first capture earns it a ★1 marker, and when it captures again, it can move up a level: a pawn becomes a bishop or a knight, then a rook, then a queen, and finally an Amazon. You choose each time: without levelling up, the marker goes up to ★2 and so on, and the piece can level up on a later capture. A piece that levels up, or a pawn that promotes, starts counting again from nothing. Kings can capture, but never level up. Luna's idea.
 
 ![Level-Up Chess](assets/images/level-up-chess.webp)
 
@@ -59,6 +59,12 @@ Like regular chess, except pieces can level up by capturing. A piece's first cap
 Like regular chess, except stronger pieces can survive an attack. The red heart on each piece shows its hit points, which are also the damage it does: a pawn has 1, a knight or a bishop 2, a rook 3 and a queen 4. If a piece attacks one with more hit points than it has, it stays where it is and damages it instead of taking it. Otherwise, it takes it as usual. A damaged piece's heart drains, and it hits more weakly too: a queen with 1 hit point left only does 1 damage. Kings take anything in one go. Check and checkmate work as normal, but damaging the piece that's giving check doesn't stop it. A pawn that damages a piece on the last rank stays where it is, so it doesn't promote. Luna's idea.
 
 ![Damage Chess](assets/images/damage-chess.webp)
+
+### Gladiator Chess
+
+Level-Up Chess and Damage Chess in one. Pieces have hit points (an Amazon has 5) and damage each other as in Damage Chess, and earn a ★ for each piece they take, as in Level-Up Chess. Damaging a piece doesn't earn one. A piece that already has a ★ can level up when it takes another, which uses up its ★s and brings it back to full health: a knight with 1 hit point left becomes a rook with 3. So it can be worth saving them until a piece is hurt. Luna's idea.
+
+![Gladiator Chess](assets/images/gladiator-chess.webp)
 
 ### Chess960
 
@@ -130,6 +136,7 @@ npm run test:watch  # watch mode
 | `tests/greedy.test.js`     | Becoming the captured piece, when there's a choice, captures and material, sharing |
 | `tests/levelup.test.js`    | Counting captures, levelling up, promotion, draws, sharing                         |
 | `tests/damage.test.js`     | Hitting and taking, check, pawns on the last rank, castling, draws, sharing        |
+| `tests/gladiator.test.js`  | Damage and levelling up together, healing, check, bishops' draws, sharing          |
 | `tests/guilty.test.js`     | Becoming guilty, what a guilty piece can't do, absolving by bishops                |
 | `tests/variants.test.js`   | The variant list, and checks every variant gets (opening, saving, Chess960)        |
 | `tests/past-games.test.js` | Keeping the last 10 games, removing them, describing results                       |
@@ -162,6 +169,7 @@ npx playwright test tests/browser/dark-chess-draw.test.js --headed
 | `tests/browser/risky-chess-repetition.test.js`  | Threefold repetition decided by board material, or a draw when it's equal               |
 | `tests/browser/level-up.test.js`                | Level-Up Chess: the capture marker on both boards and in previews, and levelling up     |
 | `tests/browser/damage.test.js`                  | Damage Chess: hits and the hit points left, on both boards and in previews              |
+| `tests/browser/gladiator.test.js`               | Gladiator Chess: stars and hearts on both boards, and healing by levelling up           |
 | `tests/browser/superchess-captures.test.js`     | Amazon promotions in the capture pens, with previews, through to checkmate              |
 | `tests/browser/share-game.test.js`              | Sharing a finished game, watching it, rules refusing changes, past games                |
 | `tests/browser/replays/2026-04-14-dark.test.js` | Full game replay — capture accounting correct from both perspectives                    |
