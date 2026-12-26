@@ -23,6 +23,9 @@ import { VARIANTS } from "./variants.js";
 //   damageDone, makeMove). The move has the damage as its `hit`
 // - gladiator: Level-Up and Damage Chess in one (levelsUp, dealsDamage), and
 //   levelling up heals a piece (pieceAfterMove)
+// - pawnstorm: a second row of pawns in front of the usual one (boardFromBackRank),
+//   which can move two squares too (getPawnMoves). A pawn that steps up to where
+//   they start has had its first move (`piece.moved`, set in makeMove)
 const VARIANT_IDS = VARIANTS.map((variant) => variant.id);
 
 const DIAGONALS = [
@@ -103,19 +106,26 @@ export class ChessEngine {
   }
 
   getStartingPosition() {
+    return this.boardFromBackRank(["rook", "knight", "bishop", "queen", "king", "bishop", "knight", "rook"]);
+  }
+
+  /** A starting board from both sides' back rank, a list of piece types from the a-file. */
+  boardFromBackRank(backRank) {
     // Board is 8x8 array, [rank][file], rank 0 = rank 8 (black's back rank)
     // Each cell is null or { type, color }. Pieces are never changed in place:
     // copies of the board (startingBoard, wouldBeInCheck) share the piece
     // objects, so to change one, put a new object on its square.
     const board = Array.from({ length: 8 }, () => Array(8).fill(null));
 
-    const backRank = ["rook", "knight", "bishop", "queen", "king", "bishop", "knight", "rook"];
-
     for (let file = 0; file < 8; file++) {
       board[0][file] = { type: backRank[file], color: "black" };
       board[1][file] = { type: "pawn", color: "black" };
       board[6][file] = { type: "pawn", color: "white" };
       board[7][file] = { type: backRank[file], color: "white" };
+      if (this.pawnstorm) {
+        board[2][file] = { type: "pawn", color: "black" };
+        board[5][file] = { type: "pawn", color: "white" };
+      }
     }
 
     return board;
@@ -123,15 +133,8 @@ export class ChessEngine {
 
   // Setup for Chess960 - randomized back rank
   setup960() {
-    const board = Array.from({ length: 8 }, () => Array(8).fill(null));
     const backRank = this.generate960BackRank();
-
-    for (let file = 0; file < 8; file++) {
-      board[0][file] = { type: backRank[file], color: "black" };
-      board[1][file] = { type: "pawn", color: "black" };
-      board[6][file] = { type: "pawn", color: "white" };
-      board[7][file] = { type: backRank[file], color: "white" };
-    }
+    const board = this.boardFromBackRank(backRank);
 
     this.board = board;
     this.startingBoard = board.map((row) => row.slice());
@@ -204,6 +207,7 @@ export class ChessEngine {
           // Level-Up Chess: how many captures doesn't matter, only that it can level up
           if (p.captures) hash += "+";
           if (p.damage) hash += `-${p.damage}`; // Damage Chess
+          if (p.moved) hash += "'"; // Pawn Storm Chess
           if (p.guilty) hash += p.repenting ? `~${p.repenting === true ? "" : p.repenting}~` : "!";
         } else {
           hash += "_";
@@ -516,6 +520,9 @@ export class ChessEngine {
     const direction = color === "white" ? -1 : 1;
     const startRank = color === "white" ? 6 : 1;
     const promotionRank = color === "white" ? 0 : 7;
+    // Pawn Storm Chess: the front row of pawns starts a square further on
+    const onStartSquare =
+      rank === startRank || (this.pawnstorm && rank === startRank + direction && !this.board[rank][file].moved);
 
     // Determine promotion options
     const promotionOptions = ["queen", "rook", "bishop", "knight"];
@@ -534,7 +541,7 @@ export class ChessEngine {
 
       // Forward two from starting position
       const twoAhead = rank + 2 * direction;
-      if (rank === startRank && !this.board[twoAhead][file]) {
+      if (onStartSquare && !this.board[twoAhead][file]) {
         moves.push({ rank: twoAhead, file });
       }
     }
@@ -1189,6 +1196,14 @@ export class ChessEngine {
     this.board[toRank][toFile] = hit
       ? this.pieceAfterHit(targetPiece, hit)
       : this.pieceAfterMove(piece, moveData.captured, matchingMove.promotion);
+
+    // Pawn Storm Chess: a pawn that steps up to where the front row starts has had
+    // its first move. Anywhere else, its square says so, so it needs no mark.
+    if (this.pawnstorm && piece.type === "pawn" && !matchingMove.promotion) {
+      const { moved: _moved, ...pawn } = piece;
+      const frontRow = piece.color === "white" ? 5 : 2;
+      this.board[toRank][toFile] = toRank === frontRow ? { ...pawn, moved: true } : pawn;
+    }
 
     // Castling - move the rook
     if (matchingMove.castling) {

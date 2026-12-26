@@ -79,8 +79,8 @@ export function encodeReplay(engine, variant) {
   return [variant, backRank, moves, ending].join(":");
 }
 
-/** A Chess960 starting board from white's back rank, e.g. "RKNBBQNR". */
-function board960(backRank) {
+/** What a Chess960 game starts from, read from white's back rank, e.g. "RKNBBQNR". */
+function read960BackRank(backRank) {
   const pieces = [...backRank].map((letter) => invert(PIECE_LETTERS)[letter]);
   const kingFile = pieces.indexOf("king");
   const rookFiles = [pieces.indexOf("rook"), pieces.lastIndexOf("rook")];
@@ -90,15 +90,7 @@ function board960(backRank) {
     rookFiles[0] < kingFile &&
     kingFile < rookFiles[1];
   if (!valid) throw new BrokenLinkError(`Not a Chess960 back rank: "${backRank}"`);
-
-  const board = Array.from({ length: 8 }, () => Array(8).fill(null));
-  for (let file = 0; file < 8; file++) {
-    board[0][file] = { type: pieces[file], color: "black" };
-    board[1][file] = { type: "pawn", color: "black" };
-    board[6][file] = { type: "pawn", color: "white" };
-    board[7][file] = { type: pieces[file], color: "white" };
-  }
-  return { board, kingFile, rookFiles };
+  return { pieces, kingFile, rookFiles };
 }
 
 /**
@@ -118,9 +110,9 @@ export function decodeReplay(engine, text) {
   }
 
   if (is960) {
-    const { board, kingFile, rookFiles } = board960(backRank);
+    const { pieces, kingFile, rookFiles } = read960BackRank(backRank);
     engine.setVariantFlags(engineFlags(parseVariantKey(variant).variant.id));
-    engine.reset(board);
+    engine.reset(engine.boardFromBackRank(pieces));
     engine.initialKingFile = kingFile;
     engine.initialRookFiles = { queen: rookFiles[0], king: rookFiles[1] };
   } else {

@@ -545,22 +545,23 @@
     line-height: 1;
   }
 
+  /* Pieces overlap by 12px. The padding makes up for the first one in each row, so
+     a long row can wrap (Pawn Storm Chess has up to 16 pawns to capture) */
   .captured-group {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
+    padding-left: 12px;
   }
 
   .captured-group .captured-piece {
     opacity: 0.9;
     margin-left: -12px;
     width: 24px;
+    max-width: none; /* the group is only 12px wide inside for a piece on its own */
     height: 24px;
     object-fit: contain;
     z-index: 1;
-  }
-
-  .captured-group .captured-piece:first-child {
-    margin-left: 0;
   }
 
   .captured-group .captured-piece--preview {

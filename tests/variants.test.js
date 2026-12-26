@@ -74,12 +74,17 @@ describe("variants", () => {
 // Every variant gets these, so a new one is covered as soon as it's in VARIANTS.
 describe.each(VARIANTS)("$name", ({ id }) => {
   it("plays an opening", () => {
-    chess(id).play("e4", "e5", "Nf3", "Nc6").assertTurn("white").assertMaterial(0).assertMoveCount(4);
+    // (Pawn Storm Chess: the knights are boxed in by the pawns)
+    const next = id === "pawnstorm" ? ["a4", "a5"] : ["Nf3", "Nc6"];
+    chess(id)
+      .play("e4", "e5", ...next)
+      .assertTurn("white")
+      .assertMaterial(0)
+      .assertMoveCount(4);
   });
 
   it("is still the same variant after saving and loading", () => {
-    const engine = new ChessEngine(engineFlags(id));
-    engine.makeMove(6, 4, 4, 4); // e4
+    const { engine } = chess(id).play("e4");
     const loaded = new ChessEngine();
     loaded.deserialize(JSON.parse(JSON.stringify(engine.serialize())));
     expect(loaded.variantFlags()).toEqual(engineFlags(id));

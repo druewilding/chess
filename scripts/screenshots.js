@@ -159,6 +159,13 @@ const SHOTS = [
     select: "e5",
   },
   {
+    file: "pawn-storm-chess.webp",
+    variant: "pawnstorm",
+    // The front rows have met. The e-pawn can still move two squares, or take on d4
+    moves: ["g3g5", "h6g5", "h3h5", "d6d4"],
+    select: "e3",
+  },
+  {
     file: "chess-960.webp",
     variant: "iceskate-960",
     // A shuffled back rank
@@ -237,6 +244,18 @@ const SHOTS = [
     pieces: { a1: "+1 -1 white knight", b3: "black rook", c2: "black pawn", h1: "white king", e8: "black king" },
     select: "a1",
     crop: "a3:c1",
+  },
+  {
+    file: "icons/pawnstorm.webp",
+    variant: "pawnstorm",
+    // Both rows of white's pawns, with black's right up against them. (Rows 2 to 4, where the pawns meet)
+    pieces: {
+      ...{ b2: "white pawn", c2: "white pawn", d2: "white pawn" },
+      ...{ b3: "white pawn", c3: "white pawn", d3: "white pawn" },
+      ...{ b4: "black pawn", d4: "black pawn", e1: "white king", e8: "black king" },
+    },
+    select: "c3",
+    crop: "b4:d2",
   },
   {
     file: "icons/superchess.webp",
